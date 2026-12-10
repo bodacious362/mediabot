@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Player</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 16px; background: #030712; color: #f3f4f6; }
+    h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+    .dir { font-size: 12px; color: #9ca3af; margin-bottom: 12px; overflow-wrap: anywhere; }
+    video { width: 100%; max-height: calc(100vh - 110px); background: #000; border-radius: 6px; }
+    .error { margin-top: 12px; padding: 12px; background: #451a03; color: #fde68a; border-radius: 6px; }
+    a { color: #60a5fa; }
+  </style>
+</head>
+<body>
+  <h1 id="name"></h1>
+  <div class="dir" id="dir"></div>
+  <video id="video" controls autoplay preload="metadata"></video>
+  <div id="error" class="error" hidden></div>
+
+  <script>
+    const filePath = new URLSearchParams(location.search).get("path") || "";
+    const src = `/api/media?path=${encodeURIComponent(filePath)}`;
+    const parts = filePath.split("/");
+    const name = parts.pop();
+
+    document.title = name;
+    document.getElementById("name").textContent = name;
+    document.getElementById("dir").textContent = parts.join("/");
+
+    const video = document.getElementById("video");
+    video.src = src;
+
+    video.addEventListener("error", () => {
+      const box = document.getElementById("error");
+      box.hidden = false;
+      box.textContent = "";
+      box.append(
+        "Your browser can't play this file. Browsers only play some formats " +
+        "(typically MP4/MKV with H.264, VP9 or AV1 video); AVI, DivX/Xvid and HEVC usually won't work. ",
+      );
+      const link = document.createElement("a");
+      link.href = src;
+      link.download = name;
+      link.textContent = "Download it instead";
+      box.append(link, ".");
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,3422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FileBot Web UI</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+    }
+
+    body {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #111827;
+      color: #f3f4f6;
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 10px;
+      background: #1f2937;
+      color: #f9fafb;
+      font: inherit;
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    button {
+      cursor: pointer;
+      background: #2563eb;
+      border: 0;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    button.danger {
+      background: #b91c1c;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .panel {
+      margin-top: 20px;
+      padding: 16px;
+      background: #1f2937;
+      border-radius: 8px;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 420px;
+      overflow: auto;
+      background: #030712;
+      padding: 14px;
+      border-radius: 6px;
+    }
+
+    .status {
+      margin-top: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 24px;
+    }
+
+    .status.error { color: #f87171; }
+    .status.success { color: #4ade80; }
+
+    .spinner {
+      display: none;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #374151;
+      border-top-color: #60a5fa;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex: none;
+    }
+
+    .status.running .spinner { display: inline-block; }
+
+    #cancelBtn {
+      display: none;
+      width: auto;
+      margin: 0 0 0 auto;
+      padding: 4px 12px;
+      background: #4b5563;
+    }
+
+    .status.running #cancelBtn { display: inline-block; }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    h2 { margin-top: 0; display: flex; align-items: baseline; gap: 10px; }
+    h2 small { font-weight: 400; font-size: 14px; color: #9ca3af; }
+    .hidden { display: none !important; }
+    .muted { color: #9ca3af; }
+
+    .progress {
+      height: 6px;
+      background: #374151;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress > div { height: 100%; background: #60a5fa; width: 0; transition: width .2s; }
+
+    .question {
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .question .file { font-weight: 600; overflow-wrap: anywhere; }
+    .question .file a { color: #93c5fd; text-decoration: none; }
+    .question .file a:hover { text-decoration: underline; }
+    .question .dir { font-size: 12px; color: #9ca3af; overflow-wrap: anywhere; margin-bottom: 8px; }
+    .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+    .candidate { display: flex; flex-direction: column; border-radius: 6px; background: #374151; }
+    .candidate.likely { outline: 1px solid #60a5fa; }
+    .candidate.obscure { opacity: 0.55; }
+    .candidate button {
+      width: 100%;
+      margin: 0;
+      padding: 6px 10px 2px;
+      text-align: left;
+      background: transparent;
+      font-size: 14px;
+    }
+    .candidate button:hover { background: #2563eb; }
+    .candidate .title { display: block; font-weight: 600; }
+    .candidate .meta { display: block; font-size: 12px; color: #d1d5db; }
+    .candidate .links { padding: 2px 10px 6px; font-size: 12px; display: flex; gap: 10px; }
+    .candidate .links a { color: #93c5fd; }
+    .question .filemeta { font-weight: 400; font-size: 13px; color: #9ca3af; margin-left: 8px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .toolbar input { flex: 1; padding: 6px 10px; }
+    .segmented { display: flex; border: 1px solid #374151; border-radius: 6px; overflow: hidden; flex: none; }
+    .segmented button { width: auto; margin: 0; border-radius: 0; padding: 6px 14px; background: transparent; }
+    .segmented button.active { background: #2563eb; }
+
+    .decided {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) auto auto;
+      gap: 10px;
+      align-items: center;
+      padding: 6px 4px;
+      border-bottom: 1px solid #374151;
+      font-size: 14px;
+    }
+    .decided .path { overflow-wrap: anywhere; }
+    .decided .path a { color: #93c5fd; text-decoration: none; }
+    .decided .path .dir { font-size: 12px; color: #9ca3af; }
+    .decided .movie { overflow-wrap: anywhere; }
+    .decided .movie a { color: #93c5fd; font-size: 12px; margin-left: 6px; }
+    .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: #374151; }
+    .badge.auto { background: #1e3a5f; }
+    .badge.answered { background: #14532d; }
+    .badge.skipped { background: #4b5563; }
+    .decided button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
+    .question .row button, .decided button {
+      width: auto;
+      margin: 0;
+      padding: 5px 10px;
+      font-size: 14px;
+      background: #374151;
+    }
+    .question .row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+    .question .row input { width: 160px; padding: 5px 8px; font-size: 14px; }
+    .question .error { color: #fbbf24; font-size: 13px; margin-top: 6px; }
+    .question .guess { font-size: 12px; color: #9ca3af; margin: 4px 0; }
+    .question .guess a { color: #93c5fd; }
+    .question .row input.search { width: 320px; }
+    .question .group { font-size: 13px; color: #fbbf24; margin: 2px 0 6px; }
+    .episode { font-size: 12px; color: #9ca3af; margin-left: 6px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #374151; vertical-align: top; overflow-wrap: anywhere; }
+    th { color: #9ca3af; font-weight: 600; }
+    td.r-done { color: #4ade80; }
+    td.r-skipped { color: #fbbf24; }
+    td.r-failed { color: #f87171; }
+    .table-wrap { max-height: 480px; overflow: auto; }
+
+
+    details summary { cursor: pointer; font-weight: 600; }
+
+    dialog#player {
+      width: 96vw;
+      max-width: 1800px;
+      max-height: 96vh;
+      padding: 0;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      background: #030712;
+      color: #f3f4f6;
+    }
+    dialog#player::backdrop { background: rgba(0, 0, 0, 0.75); }
+    .player-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+    .player-head .titles { flex: 1; min-width: 0; }
+    .player-head .name { font-weight: 600; overflow-wrap: anywhere; }
+    .player-head .dir { font-size: 12px; color: #9ca3af; overflow-wrap: anywhere; }
+    .player-head select { width: auto; max-width: 100%; margin-top: 6px; padding: 4px 8px; font-size: 13px; }
+    .player-head button { width: auto; margin: 0; padding: 4px 12px; background: #374151; }
+    dialog#player video { display: block; width: 100%; max-height: calc(96vh - 120px); background: #000; }
+    .player-head .segmented button { padding: 4px 12px; border-radius: 0; background: transparent; }
+    .player-head .segmented button.active { background: #2563eb; }
+    .shots-bar { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; }
+    .shots-bar span { flex: 1; }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr));
+      gap: 10px;
+      padding: 0 14px 14px;
+      max-height: calc(96vh - 120px);
+      overflow: auto;
+    }
+    .shot { position: relative; background: #111827; border-radius: 4px; overflow: hidden; aspect-ratio: 16 / 9; cursor: zoom-in; }
+    .shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .shot .time {
+      position: absolute; right: 4px; bottom: 4px;
+      font-size: 13px; padding: 2px 6px; border-radius: 3px; background: rgba(0,0,0,.7);
+    }
+    .shot.failed { display: flex; align-items: center; justify-content: center; font-size: 12px; color: #9ca3af; cursor: default; }
+    .shot-zoom {
+      position: absolute; inset: 0; background: rgba(3,7,18,.96);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out;
+    }
+    .shot-zoom[hidden] { display: none; }
+    .shot-zoom img { max-width: 98%; max-height: 90%; }
+    dialog#player { position: fixed; }
+    .player-error { padding: 12px 14px; background: #451a03; color: #fde68a; }
+    .player-error a { color: #93c5fd; }
+
+    /* ---------- Tabs ---------- */
+    .page-head { display: flex; align-items: center; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid #374151; }
+    .page-head h1 { margin: 0; font-size: 22px; padding: 10px 0; }
+    nav.tabs { display: flex; gap: 4px; align-self: stretch; }
+    nav.tabs button {
+      width: auto;
+      margin: 0;
+      padding: 0 16px;
+      background: transparent;
+      border-radius: 0;
+      border-bottom: 2px solid transparent;
+      color: #9ca3af;
+      font-weight: 600;
+    }
+    nav.tabs button:hover { background: transparent; color: #f3f4f6; }
+    nav.tabs button.active { color: #f3f4f6; border-bottom-color: #60a5fa; }
+
+    /* ---------- Review ---------- */
+    .review-pick { display: flex; gap: 10px; align-items: flex-end; }
+    .review-pick > div { flex: 1; }
+    .review-pick button { width: auto; margin: 0; padding: 10px 20px; flex: none; }
+    .review-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 16px 0; }
+    .s-wrongpath { --c: #fbbf24; }
+    #reviewQuality { width: auto; flex: none; padding: 6px 8px; }
+    .quality-badge {
+      display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 7px;
+      border-radius: 999px; white-space: nowrap; border: 1px solid;
+    }
+    .quality-badge.q-veryhigh { background: #164e63; color: #a5f3fc; border-color: #06b6d4; }
+    .quality-badge.q-high { background: #14532d; color: #bbf7d0; border-color: #22c55e; }
+    .quality-badge.q-medium { background: #713f12; color: #fde68a; border-color: #eab308; }
+    .quality-badge.q-low { background: #7c2d12; color: #fed7aa; border-color: #f97316; }
+    .quality-badge.q-verylow { background: #7f1d1d; color: #fecaca; border-color: #ef4444; }
+    .quality-badge.q-unknown { background: #1f2937; color: #9ca3af; border-color: #4b5563; font-weight: 400; }
+    #reviewTable .pathwarn { color: #fbbf24; font-size: 12px; }
+    #reviewTable .pathwarn::before { content: "⚠ "; }
+    #reviewTable td.act .btns { display: flex; gap: 6px; justify-content: flex-end; }
+    #reviewTable th { white-space: nowrap; }
+    #reviewTable td.status-cell { white-space: nowrap; }
+    .kids-select {
+      display: block; width: auto; margin: 6px 0 0; padding: 2px 6px; font-size: 12px;
+      background: #111827; border: 1px solid #374151; border-radius: 6px; color: #d1d5db;
+    }
+    .kids-select.manual { border-color: #f59e0b; color: #fde68a; }
+    #findAllBtn { width: auto; margin: 0; padding: 6px 14px; flex: none; }
+    .location .counts .wrong { grid-column: 1 / -1; border-top: 1px solid #374151; border-radius: 0; padding-top: 8px; margin-top: 2px; }
+    .review-summary button {
+      margin: 0;
+      padding: 10px 12px;
+      text-align: left;
+      background: #111827;
+      border: 1px solid #374151;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .review-summary button:hover { background: #1f2937; }
+    .review-summary button.active { border-color: #60a5fa; background: #172554; }
+    .review-summary .n { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .review-summary .l { font-size: 13px; color: #9ca3af; display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+    .s-confirmed { --c: #4ade80; }
+    .s-auto { --c: #60a5fa; }
+    .s-mismatch { --c: #f87171; }
+    .s-review { --c: #c084fc; }
+    .s-not_categorised { --c: #9ca3af; }
+    .dot { background: var(--c); }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+      background: #111827; border: 1px solid #374151;
+    }
+    .review-bar { height: 6px; border-radius: 3px; overflow: hidden; display: flex; background: #374151; }
+    .review-bar > div { background: var(--c); }
+    #reviewTable td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #reviewTable a { color: #93c5fd; text-decoration: none; }
+    #reviewTable a:hover { text-decoration: underline; }
+    #reviewTable .sub { font-size: 12px; color: #9ca3af; }
+    #reviewTable .warn { color: #fbbf24; font-size: 12px; }
+    #reviewTable th.sortable { cursor: pointer; user-select: none; }
+    #reviewTable th.sortable:hover { color: #f3f4f6; }
+    #reviewPanel .table-wrap { max-height: 65vh; }
+    #reviewTable td.act { width: 1%; white-space: nowrap; }
+    #reviewTable td.act button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
+    #reviewTable td.act button:hover { background: #2563eb; }
+    #reviewTable td.act button.del:hover { background: #b91c1c; }
+    #reviewTable tr.rematch-row > td { background: #111827; }
+    #reviewTable .question { margin: 0; }
+    #reviewTable .question select { width: auto; padding: 5px 8px; font-size: 14px; }
+    .kind { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #4b5563; margin-left: 6px; vertical-align: 1px; }
+    .kind.tv { background: #6d28d9; }
+
+    .review-settings { margin-top: 0; }
+    .review-settings .grid { margin-top: 12px; }
+    .review-settings > button { width: auto; padding: 8px 20px; }
+    .ratings { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+    .ratings label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; cursor: pointer; }
+    .ratings input { width: auto; margin: 0; }
+    .locations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+    .location {
+      background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 16px;
+      display: flex; flex-direction: column; gap: 10px; cursor: pointer;
+    }
+    .location:hover { border-color: #60a5fa; }
+    .location.off { cursor: default; opacity: .7; }
+    .location.off:hover { border-color: #374151; }
+    .location h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; }
+    .location h3 .total { margin-left: auto; font-size: 26px; font-variant-numeric: tabular-nums; }
+    .location .path { font-size: 12px; color: #9ca3af; overflow-wrap: anywhere; }
+    .location .counts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 16px; }
+    .location .counts button {
+      margin: 0; padding: 4px 6px; background: transparent; display: flex; align-items: center; gap: 8px;
+      font-size: 14px; text-align: left; border-radius: 4px;
+    }
+    .location .counts button:hover { background: #374151; }
+    .location .counts .n { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .location .counts button.zero { color: #6b7280; }
+    .location .error { color: #f87171; font-size: 14px; }
+    .review-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .review-head h2 { margin: 0; }
+    .review-head .muted { font-size: 13px; overflow-wrap: anywhere; flex: 1; }
+    .review-head button.back { width: auto; margin: 0; padding: 4px 12px; background: #374151; font-size: 14px; }
+    .review-head button.back:hover { background: #4b5563; }
+
+    dialog.clash {
+      width: min(960px, 94vw); padding: 20px; border: 1px solid #374151; border-radius: 10px;
+      background: #111827; color: #f3f4f6;
+    }
+    dialog.clash::backdrop { background: rgba(0, 0, 0, 0.7); }
+    .clash-copies { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .copy { background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .copy h3 { margin: 0; font-size: 15px; color: #9ca3af; }
+    .copy .path { font-size: 12px; color: #9ca3af; overflow-wrap: anywhere; }
+    .copy .file { font-weight: 600; overflow-wrap: anywhere; }
+    .copy dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+    .copy dt { color: #9ca3af; }
+    .copy dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .copy dd.better { color: #4ade80; font-weight: 600; }
+    .copy-actions { margin-top: auto; display: flex; gap: 8px; }
+    .copy-actions button { margin: 0; }
+    .copy-actions button.preview { width: auto; flex: none; background: #374151; }
+    .copy-actions button.preview:hover { background: #4b5563; }
+    .clash-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    dialog.clash.small { width: min(620px, 94vw); }
+    .fix-season { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+    .fix-season[hidden] { display: none; } /* display: flex would otherwise win over hidden */
+    .fix-season label { margin: 0; font-weight: 600; min-width: 4.5em; }
+    .fix-season select { width: auto; padding: 5px 8px; }
+    .fix-text {
+      white-space: pre-wrap; overflow-wrap: anywhere; max-height: 55vh; overflow: auto; margin: 0;
+      padding: 10px 12px; border-radius: 6px; background: #0b1220; border: 1px solid #374151; font-size: 13px;
+    }
+    #fixGo { width: auto; background: #2563eb; }
+    #raStart { width: auto; background: #2563eb; }
+    label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 12px 0 4px; cursor: pointer; }
+    label.check input { width: auto; margin: 0; }
+    .review-head button.reanalyse { background: #2563eb; }
+    .review-head button.reanalyse:hover { background: #1d4ed8; }
+    .reanalysis-bar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 10px 12px; margin: 10px 0; border: 1px solid #374151; border-radius: 6px; background: #111827; font-size: 14px;
+    }
+    .reanalysis-bar .grow { flex: 1; }
+    .reanalysis-bar button { width: auto; margin: 0; padding: 5px 12px; font-size: 13px; }
+    .verdict { font-size: 12px; margin-top: 2px; }
+    .verdict.agrees { color: #4ade80; }
+    .verdict.differs { color: #f87171; }
+    .verdict.unsure, .verdict.notfound { color: #fbbf24; }
+    .s-reanalysis { --c: #f87171; }
+    .clash-actions button { width: auto; background: #374151; }
+    @media (max-width: 700px) { .clash-copies { grid-template-columns: 1fr; } }
+
+    /* ---------- Backup ---------- */
+    #page-backup .panel { margin-top: 16px; }
+    #page-backup .panel:first-child { margin-top: 0; }
+    #page-backup h2 { font-size: 16px; color: #9ca3af; }
+    #page-backup code { background: #111827; padding: 1px 6px; border-radius: 4px; font-size: 0.9em; }
+    #page-backup input[type=radio], #page-backup input[type=checkbox] { width: auto; margin: 0; flex: none; }
+    .bk-sub { margin: -8px 0 16px; }
+    .bk-layout.two { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .bk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .bk-head .btns { display: flex; gap: 6px; align-items: center; }
+    button.bk-ghost { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
+    button.bk-ghost:hover:not(:disabled) { background: #4b5563; }
+    .bk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .bk-list li { display: flex; gap: 8px; align-items: stretch; }
+    .bk-list label, .bk-opt {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px;
+      font-weight: 500; border: 1px solid #374151; border-radius: 6px; background: #111827; cursor: pointer;
+    }
+    .bk-list label.sel, .bk-opt.sel { border-color: #60a5fa; box-shadow: 0 0 0 1px #60a5fa inset; }
+    .bk-list label.unmounted { opacity: 0.75; cursor: default; }
+    .bk-list .name { flex: 1; overflow-wrap: anywhere; }
+    .bk-list .size { color: #9ca3af; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bk-list button.bk-ghost { align-self: center; }
+    .bk-opts { display: flex; flex-direction: column; gap: 8px; }
+    .bk-opt { align-items: flex-start; }
+    .bk-opt input { margin-top: 4px !important; }
+    .bk-opt small { display: block; color: #9ca3af; font-weight: 400; margin-top: 3px; font-size: 13px; }
+    .bk-opt.danger.sel { border-color: #f87171; box-shadow: 0 0 0 1px #f87171 inset; background: #3b1212; }
+    .bk-sumrow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #374151; }
+    .bk-sumrow:last-of-type { border-bottom: none; }
+    .bk-red { color: #f87171; }
+    .bk-banner { padding: 10px 12px; border-radius: 6px; margin: 12px 0 0; font-size: 14px; display: flex; gap: 10px; align-items: center; }
+    .bk-banner.err { background: #3b1212; color: #fca5a5; }
+    .bk-banner.warn { background: #3a2e14; color: #fbbf24; }
+    .bk-banner span { flex: 1; }
+    .bk-go { margin-top: 14px; padding: 12px; font-size: 16px; font-weight: 600; }
+    button.bk-stop, button.bk-stop:hover { background: #b91c1c; }
+    .bk-state { font-size: 13px; font-weight: 600; }
+    .bk-state.running { color: #fbbf24; }
+    .bk-state.done { color: #4ade80; }
+    .bk-state.error, .bk-state.cancelled { color: #f87171; }
+    .bk-history { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+    .bk-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .bk-history li { padding: 9px 12px; background: #111827; border: 1px solid #374151; border-radius: 6px; font-size: 13px; }
+    .bk-history .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .bk-history .folder { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+    .bk-history .meta { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; color: #9ca3af; }
+    .bk-xrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+    .bk-xrow .name { font-weight: 600; overflow-wrap: anywhere; }
+    .bk-xrow .pct { color: #9ca3af; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .bk-bar { height: 10px; background: #111827; border: 1px solid #374151; border-radius: 999px; overflow: hidden; }
+    .bk-bar.sm { height: 7px; }
+    .bk-bar > div { height: 100%; background: #60a5fa; border-radius: inherit; transition: width .12s linear; }
+    .bk-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 13px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+    .bk-meta .file { flex: 1 1 100%; overflow-wrap: anywhere; }
+    .bk-total { margin-bottom: 14px; }
+    .bk-folders { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .bk-folders li { padding: 9px 12px; background: #111827; border: 1px solid #374151; border-radius: 6px; }
+    .bk-folders li.active { border-color: #60a5fa; }
+    .bk-folders li.active .name { color: #60a5fa; }
+    .bk-folders li.scanning { border-color: #fbbf24; }
+    .bk-folders li.scanning .name { color: #fbbf24; }
+    .bk-folders li.done .bk-bar > div { background: #4ade80; }
+    .bk-log { max-height: 340px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 0 10px; }
+    .bk-log .header { color: #60a5fa; font-weight: 600; margin-top: 6px; }
+    .bk-log .err { color: #f87171; }
+    .bk-confirm-list { max-height: 160px; overflow: auto; background: #111827; border-radius: 6px; padding: 8px 8px 8px 24px; margin: 10px 0; font-size: 13px; }
+    .bk-foot { text-align: center; font-size: 13px; margin-top: 20px; }
+    @media (max-width: 840px) {
+      .bk-layout.two { grid-template-columns: 1fr; }
+      .bk-history { position: static; max-height: none; }
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 700px) {
+      .grid, .actions {
+        grid-template-columns: 1fr;
+      }
+      .review-summary { grid-template-columns: repeat(2, 1fr); }
+      .locations { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <h1>FileBot Web UI</h1>
+    <nav class="tabs" role="tablist" aria-label="Pages">
+      <button id="tab-rename" role="tab" class="active" aria-selected="true" onclick="showPage('rename')">Rename</button>
+      <button id="tab-review" role="tab" aria-selected="false" onclick="showPage('review')">Review</button>
+      <button id="tab-backup" role="tab" aria-selected="false" onclick="showPage('backup')">Backup</button>
+    </nav>
+  </header>
+
+  <section id="page-rename" role="tabpanel" aria-labelledby="tab-rename">
+  <div class="grid">
+    <div>
+      <label for="configName">Saved configuration name</label>
+      <input id="configName" value="default">
+    </div>
+
+    <div>
+      <label for="savedConfigs">Load configuration</label>
+      <select id="savedConfigs">
+        <option value="">Choose a configuration</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="input">Input path</label>
+      <input id="input" placeholder="/media/incoming">
+    </div>
+
+    <div>
+      <label for="output">Output path</label>
+      <input id="output" placeholder="/media/library">
+    </div>
+
+    <div class="full">
+      <label for="kidsOutput">Kids path (optional)</label>
+      <input id="kidsOutput" placeholder="/media/kids">
+      <small class="muted">Movies rated G or PG and TV shows rated TV-Y, TV-Y7 or TV-G in the US go here instead of the output path.
+        Leave empty to keep everything together.</small>
+    </div>
+
+    <div>
+      <label for="database">Database</label>
+      <select id="database">
+        <option value="TheMovieDB">TheMovieDB (movies)</option>
+        <option value="TheMovieDB::TV">TheMovieDB (TV shows)</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="language">Language</label>
+      <input id="language" value="English">
+    </div>
+
+    <div>
+      <label for="action">Execution action</label>
+      <select id="action">
+        <option value="move">Move</option>
+        <option value="copy">Copy</option>
+        <option value="hardlink">Hardlink</option>
+        <option value="symlink">Symlink</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="conflict">Conflict handling</label>
+      <select id="conflict">
+        <option value="auto">Auto (skip existing)</option>
+        <option value="skip">Skip</option>
+        <option value="replace">Replace</option>
+        <option value="fail">Fail</option>
+      </select>
+    </div>
+
+    <div class="full">
+      <label for="format">Format expression</label>
+      <textarea id="format">{plex}</textarea>
+      <small class="muted">Bindings: {n} title, {y} year, {ny} "Title (Year)", {primaryTitle}, {id}/{tmdbid}, {imdbid},
+        {collection}, {genre}, {genres}, {certification}, {vf} 1080p, {hd}, {vc}, {ac}, {channels}, {fn}, {ext},
+        {plex}, {jellyfin}, {kodi}, {emby}. Join text with +, e.g. {' [' + imdbid + ']'}; an expression with a missing
+        value is left out. Relative paths go under the output path; the extension is added if {ext} isn't used.<br>
+        TV shows: {n} is the show, {y} the year it started, plus {s} season, {s00} 01, {e} episode, {e00} 02, {s00e00} S01E02,
+        {sxe} 1x02, {t} episode title, {airdate}. {plex} gives TV Shows/Show (Year)/Season 01/Show (Year) - S01E02 - Title.</small>
+    </div>
+
+    <div>
+      <label>
+        <input id="recursive" type="checkbox" checked>
+        Process recursively
+      </label>
+    </div>
+
+    <div>
+      <label>
+        <input id="nonStrict" type="checkbox" checked>
+        Non-strict: auto-pick looser matches (otherwise ask unless title and year match well)
+      </label>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button onclick="saveConfig()">Save config</button>
+    <button id="previewBtn" onclick="preview()">1. Preview changes</button>
+    <button id="executeBtn" onclick="executePlan()" class="danger" disabled>2. Execute plan</button>
+    <button id="exportBtn" onclick="exportPlan()" disabled>2. Export plan as script</button>
+  </div>
+
+  <div id="statusBar" class="status">
+    <span class="spinner"></span>
+    <span id="status"></span>
+    <button id="cancelBtn" onclick="cancelJob()">Cancel</button>
+  </div>
+  <div id="progressWrap" class="progress hidden"><div id="progressBar"></div></div>
+
+  <div id="decisionsPanel" class="panel hidden">
+    <h2>Decisions <small id="decisionCounts"></small></h2>
+    <div class="toolbar">
+      <div class="segmented" role="tablist">
+        <button id="viewPending" class="active" onclick="setView('pending')">Needs answer</button>
+        <button id="viewAll" onclick="setView('all')">All</button>
+      </div>
+      <input id="decisionFilter" type="search" placeholder="Filter by file, movie or show name" oninput="renderDecisions()">
+    </div>
+    <p id="decisionHint" class="muted">Answers are saved as soon as you click, so you only answer once per file
+      (for TV shows, once per show: the answer is used for all its episodes).
+      You can answer while the scan is still running. When everything is answered, click Preview again to build the plan.</p>
+    <div id="decisions"></div>
+  </div>
+
+  <div id="planPanel" class="panel hidden">
+    <h2>Plan <small id="planMeta"></small></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>From</th><th>To</th><th>Match</th><th id="resultHead" class="hidden">Result</th></tr></thead>
+        <tbody id="planRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <details id="logDetails">
+      <summary>Log</summary>
+      <pre id="log"></pre>
+    </details>
+  </div>
+  </section>
+
+  <section id="page-review" role="tabpanel" aria-labelledby="tab-review" hidden>
+    <details id="reviewSettings" class="panel review-settings">
+      <summary>Library settings</summary>
+      <p class="muted">Saved on the server and loaded every time. Naming conventions are relative to each library folder
+        ({plex} gives <code>Title (Year)/Title (Year).mkv</code> for movies and
+        <code>Show (Year)/Season 01/Show (Year) - S01E02 - Title.mkv</code> for TV). When you correct a match, the folder
+        is moved to the library it belongs in (kids or not, movie or TV) and renamed to its naming convention.</p>
+      <div class="grid">
+        <div><label for="rsMoviesDir">Movies folder</label><input id="rsMoviesDir" placeholder="/media/Movies"></div>
+        <div><label for="rsKidsMoviesDir">Kids movies folder</label><input id="rsKidsMoviesDir" placeholder="/media/KidsMovies"></div>
+        <div class="full"><label for="rsMovieFormat">Movies naming convention</label><input id="rsMovieFormat" placeholder="{plex}"></div>
+        <div class="full">
+          <label>Kids movies are rated</label>
+          <div id="rsKidsMovieRatings" class="ratings"></div>
+        </div>
+        <div><label for="rsTvDir">TV shows folder</label><input id="rsTvDir" placeholder="/media/TV Shows"></div>
+        <div><label for="rsKidsTvDir">Kids TV shows folder</label><input id="rsKidsTvDir" placeholder="/media/KidsTV"></div>
+        <div class="full"><label for="rsTvFormat">TV naming convention</label><input id="rsTvFormat" placeholder="{plex}"></div>
+        <div class="full">
+          <label>Kids TV shows are rated</label>
+          <div id="rsKidsTvRatings" class="ratings"></div>
+          <small class="muted">US ratings. A title counts as kids when every rating it has on TheMovieDB is ticked
+            (so a film rated PG that also has an R-rated cut is not). Titles with no rating are never kids titles.
+            Used by the Rename tab's kids path too.</small>
+        </div>
+      </div>
+      <button id="rsSaveBtn" onclick="saveReviewSettings()">Save settings</button>
+    </details>
+
+    <div id="reviewOverview">
+      <div id="reviewLocations" class="locations"></div>
+      <p class="muted">The status of each title comes from the <code>confidence:</code> value in its folder's
+        <code>info.yaml</code>; folders without one (or without that value) are not categorised.</p>
+    </div>
+
+    <div id="reviewStatus" class="status"><span class="spinner"></span><span id="reviewStatusText"></span></div>
+
+    <div id="reviewPanel" class="hidden">
+      <div class="review-head">
+        <button class="back" onclick="showPage('review')">← All libraries</button>
+        <h2 id="reviewTitle"></h2>
+        <span id="reviewPath" class="muted"></span>
+        <button class="back" onclick="openLocation(reviewLocation.key, reviewView)" title="Read the folder again">Refresh</button>
+        <button id="reanalyseBtn" class="back reanalyse" onclick="reanalyse()"
+          title="Look every title up again with the current matching rules, to find ones matched wrongly in the past">Reanalyse</button>
+      </div>
+      <div id="reanalysisBar" class="reanalysis-bar hidden"></div>
+      <div id="reviewBar" class="review-bar"></div>
+      <div id="reviewSummary" class="review-summary"></div>
+      <div class="toolbar">
+        <input id="reviewFilter" type="search" placeholder="Filter by folder, title, year or original file name" oninput="renderReview()">
+        <select id="reviewQuality" onchange="renderReview()" title="Show only titles whose video is this quality"></select>
+        <span id="reviewShown" class="muted"></span>
+        <button id="findAllBtn" onclick="findAllMatches()" title="Search TheMovieDB for every not categorised, review and mismatched title and show the options in the list">Find matches</button>
+      </div>
+      <div class="table-wrap">
+        <table id="reviewTable">
+          <thead><tr>
+            <th class="sortable" data-sort="folder">Folder</th>
+            <th class="sortable" data-sort="name">Title</th>
+            <th class="sortable" data-sort="year">Year</th>
+            <th class="sortable" data-sort="rating">Rating</th>
+            <th class="sortable" data-sort="size">Size</th>
+            <th class="sortable" data-sort="status">Status</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="reviewRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="page-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
+    <p class="muted bk-sub" id="bkSub"></p>
+    <div id="bkError" class="bk-banner err" hidden><span></span><button class="bk-ghost" onclick="bkSetError('')">Dismiss</button></div>
+    <div id="bkLayout" class="bk-layout">
+      <aside id="bkHistory" class="panel bk-history" hidden></aside>
+      <div>
+        <div class="panel">
+          <h2>1 · Direction</h2>
+          <div class="bk-opts" role="radiogroup" aria-label="Copy direction">
+            <label class="bk-opt" id="bkDirTo"><input type="radio" name="bkDirection" onchange="bkSetDirection('to-usb')">
+              <span><strong>Media → USB drive</strong><small>Back up folders from media storage onto a USB drive.</small></span></label>
+            <label class="bk-opt" id="bkDirFrom"><input type="radio" name="bkDirection" onchange="bkSetDirection('from-usb')">
+              <span><strong>USB drive → media</strong><small>Restore folders from a USB drive onto media storage.</small></span></label>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="bk-head">
+            <h2>2 · USB drive <small id="bkDriveRole"></small></h2>
+            <button class="bk-ghost" id="bkDrivesRefresh" onclick="bkLoadDrives()">↻ Refresh</button>
+          </div>
+          <div id="bkDrives"></div>
+        </div>
+        <div class="panel">
+          <div class="bk-head">
+            <h2>3 · Folders to copy</h2>
+            <div class="btns">
+              <button class="bk-ghost" id="bkToggleAll" onclick="bkToggleAll()" hidden></button>
+              <button class="bk-ghost" id="bkFoldersRefresh" onclick="bkLoadFolders()">↻ Refresh</button>
+            </div>
+          </div>
+          <div id="bkFolders"></div>
+        </div>
+        <div class="panel">
+          <h2>4 · Options</h2>
+          <label class="bk-opt danger" id="bkDelOpt"><input type="checkbox" id="bkDel" onchange="bkSetDel(this.checked)">
+            <span><strong>Delete extraneous files on the destination</strong>
+              <small id="bkDelNote"></small></span></label>
+        </div>
+        <div class="panel" id="bkSummary"></div>
+        <div class="panel" id="bkProgress" hidden>
+          <div class="bk-head">
+            <h2>Progress</h2>
+            <div class="btns">
+              <button class="bk-ghost bk-stop" id="bkStopSmall" onclick="bkStop()" hidden>Stop</button>
+              <span class="bk-state" id="bkState"></span>
+            </div>
+          </div>
+          <div id="bkXfer"></div>
+          <pre class="bk-log" id="bkLog"></pre>
+          <button class="bk-ghost" id="bkClear" onclick="bkClearJob()" hidden>Clear</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted bk-foot" id="bkFoot"></p>
+  </section>
+
+<dialog id="bkConfirmDialog" class="clash small">
+    <h2>Confirm copy</h2>
+    <div id="bkConfirmBody"></div>
+    <div class="clash-actions">
+      <button onclick="$('bkConfirmDialog').close()">Cancel</button>
+      <button id="bkConfirmGo" onclick="bkStart()">Copy</button>
+    </div>
+  </dialog>
+
+<dialog id="reanalyseDialog" class="clash small">
+    <h2>Reanalyse <span id="raLibrary"></span></h2>
+    <p>Every title is looked up on TheMovieDB again with the current matching rules
+      (<span id="raRules"></span>, set on the Rename tab), and compared with the match in its info.yaml.
+      Matches are never changed: titles the rules disagree with are listed for you to check. For every title with a
+      <code>the_movie_db_id</code>, missing or outdated details in its info.yaml (title, year, ratings, genres, IMDb id,
+      kid friendly) are filled in from TheMovieDB.</p>
+    <p id="raCounts"></p>
+    <label class="check"><input id="raKeepConfirmed" type="checkbox" checked>
+      Don't change the confidence of confirmed items</label>
+    <p class="muted">Confirmed titles are still reanalysed and their details updated. Untick this to let reanalysis
+      set them to review, or to include them in "Mark as mismatch".</p>
+    <div class="clash-actions">
+      <button onclick="closeReanalyse(null)">Cancel</button>
+      <button id="raStart" onclick="closeReanalyse({ keepConfirmed: $('raKeepConfirmed').checked })">Reanalyse</button>
+    </div>
+  </dialog>
+
+<dialog id="clashDialog" class="clash">
+    <h2>Two copies of <span id="clashTitle"></span></h2>
+    <p class="muted">The folder it should move to already exists. Choose the copy to keep; the other one is deleted.
+      Green marks the higher run time, resolution and audio channels. File size and bitrate only compare fairly between the
+      same codec: H.264/HEVC need far fewer bits than MPEG-4 (DivX/Xvid) for the same picture.</p>
+    <div id="clashCopies" class="clash-copies"></div>
+    <div class="clash-actions"><button onclick="closeClash(null)">Cancel (change nothing)</button></div>
+  </dialog>
+
+<dialog id="fixDialog" class="clash small" oncancel="closeFix(false)">
+    <h2 id="fixTitle"></h2>
+    <div id="fixSeasonRow" class="fix-season" hidden>
+      <label for="fixSeason">Season</label>
+      <select id="fixSeason" onchange="fixOptionsChanged()"
+        title="Which season these episodes are. Pick one when the file names give the wrong season or none"></select>
+      <span id="fixSeasonNote" class="muted"></span>
+    </div>
+    <div class="fix-season">
+      <label for="fixKids">Kids</label>
+      <select id="fixKids" onchange="fixOptionsChanged()"
+        title="Kid friendly decides whether it goes in the kids library. Auto follows the kids ratings in the library settings; yes and no are kept whatever the ratings say"></select>
+      <span id="fixKidsNote" class="muted"></span>
+    </div>
+    <pre id="fixText" class="fix-text"></pre>
+    <div class="clash-actions">
+      <button onclick="closeFix(false)">Cancel</button>
+      <button id="fixGo" onclick="closeFix(true)">Go ahead</button>
+    </div>
+  </dialog>
+
+<dialog id="player">
+    <div class="player-head">
+      <div class="titles">
+        <div class="name" id="playerName"></div>
+        <div class="dir" id="playerDir"></div>
+        <select id="playerPick" hidden onchange="pickVideo(Number(this.value))" title="Other video files in this folder"></select>
+      </div>
+      <div class="segmented">
+        <button id="tabShots" class="active" onclick="showTab('shots')">Screenshots</button>
+        <button id="tabVideo" onclick="showTab('video')">Video</button>
+      </div>
+      <button onclick="closePlayer()">Close</button>
+    </div>
+
+    <div id="shotsPane">
+      <div class="shots-bar">
+        <span id="shotsStatus" class="muted"></span>
+        <button onclick="loadShots(true)">New random set</button>
+      </div>
+      <div id="shots" class="shots"></div>
+      <div id="shotZoom" class="shot-zoom" hidden onclick="this.hidden = true">
+        <img id="shotZoomImg" alt="">
+        <div id="shotZoomTime" class="muted"></div>
+      </div>
+    </div>
+
+    <div id="videoPane" hidden>
+      <video id="playerVideo" controls preload="metadata"></video>
+      <div id="playerError" class="player-error" hidden>
+        Your browser can't play this file. Browsers only play some formats
+        (typically MP4/MKV with H.264, VP9 or AV1 video); AVI, DivX/Xvid and HEVC usually won't work.
+        Try the Screenshots tab, or <a id="playerDownload" href="#">download it</a>.
+      </div>
+    </div>
+  </dialog>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let currentJob = null;
+  let plan = null;
+
+  /* ---------- Config ---------- */
+
+  function currentConfig() {
+    return {
+      input: $("input").value.trim(),
+      output: $("output").value.trim(),
+      kidsOutput: $("kidsOutput").value.trim(),
+      database: $("database").value,
+      language: $("language").value.trim() || "English",
+      action: $("action").value,
+      conflict: $("conflict").value,
+      format: $("format").value,
+      recursive: $("recursive").checked,
+      nonStrict: $("nonStrict").checked
+    };
+  }
+
+  function setConfig(config) {
+    const legacy = { override: "replace", rename: "auto", index: "auto" };
+    $("input").value = config.input || "";
+    $("output").value = config.output || "";
+    $("kidsOutput").value = config.kidsOutput || "";
+    $("database").value = config.database || "TheMovieDB";
+    $("language").value = config.language || "English";
+    $("action").value = config.action || "move";
+    $("conflict").value = legacy[config.conflict] || config.conflict || "auto";
+    $("format").value = config.format || "{plex}";
+    $("recursive").checked = config.recursive !== false;
+    $("nonStrict").checked = config.nonStrict !== false;
+  }
+
+  async function refreshConfigs() {
+    const response = await fetch("/api/configs");
+    const names = await response.json();
+
+    $("savedConfigs").innerHTML =
+      '<option value="">Choose a configuration</option>' +
+      names.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+  }
+
+  async function saveConfig() {
+    const name = $("configName").value.trim();
+
+    if (!name) {
+      setStatus("Enter a configuration name.", "error");
+      return;
+    }
+
+    const response = await fetch(`/api/configs/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(currentConfig())
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      setStatus(result.error || "Unable to save configuration.", "error");
+      return;
+    }
+
+    await refreshConfigs();
+    setStatus(`Saved configuration: ${name}`, "success");
+  }
+
+  async function loadConfig(name) {
+    if (!name) return;
+
+    const response = await fetch(`/api/configs/${encodeURIComponent(name)}`);
+    const config = await response.json();
+
+    if (!response.ok) {
+      setStatus(config.error || "Unable to load configuration.", "error");
+      return;
+    }
+
+    $("configName").value = name;
+    setConfig(config);
+    setStatus(`Loaded configuration: ${name}`);
+    await loadDecisions();
+  }
+
+  /* ---------- Decisions ---------- */
+
+  // Every file's decision for the current input folder, keyed by path.
+  const decisions = new Map();
+  let view = "pending";
+  let shown = [];
+
+  async function loadDecisions() {
+    const { input, database } = currentConfig();
+    decisions.clear();
+    if (input) {
+      const response = await fetch(`/api/decisions?db=${encodeURIComponent(database)}&input=${encodeURIComponent(input)}`);
+      if (response.ok) {
+        const data = await response.json();
+        for (const entry of data.entries || []) decisions.set(entry.path, entry);
+      }
+    }
+    renderDecisions();
+  }
+
+  function pendingCount() {
+    let n = 0;
+    for (const e of decisions.values()) if (e.status === "pending") n++;
+    return n;
+  }
+
+  function setView(name) {
+    view = name;
+    $("viewPending").classList.toggle("active", view === "pending");
+    $("viewAll").classList.toggle("active", view === "all");
+    renderDecisions();
+  }
+
+  function fileYear(filePath) {
+    return (filePath.split("/").pop().match(/\b(19|20)\d{2}\b/) || [])[0];
+  }
+
+  function runtimeMatches(fileMinutes, runtime) {
+    if (!fileMinutes || !runtime) return false;
+    return Math.abs(fileMinutes - runtime) <= Math.max(6, runtime * 0.06);
+  }
+
+  function movieLabel(m) {
+    if (!m) return "";
+    return `${m.name ?? "TheMovieDB #" + m.id}${m.year ? ` (${m.year})` : ""}`;
+  }
+
+  // Runtime, studio and series looked up for titles that don't carry them: "movie:862" -> facts.
+  const titleFacts = new Map();
+  const factsLoading = new Set();
+
+  /** "142 min · Pixar, Walt Disney Pictures · Series: Toy Story": runtime, who made it, director, series. */
+  function movieFacts(m, { runtime = true, tv = false } = {}) {
+    if (!m) return "";
+    const series = m.collection ? m.collection.replace(/\s+Collection$/i, "") : null;
+    return [
+      runtime ? (m.runtime ? `${m.runtime} min` : "runtime ?") : null,
+      m.studios?.length ? m.studios.join(", ") : null,
+      m.directors?.length ? `${tv ? "Created by" : "Directed by"} ${m.directors.join(", ")}` : null,
+      series ? `Series: ${series}` : null
+    ].filter(Boolean).join(" · ");
+  }
+
+  const isTv = db => db === "TheMovieDB::TV";
+
+  /** TheMovieDB page of a movie or show. */
+  function tmdbUrl(db, id) {
+    return `https://www.themoviedb.org/${isTv(db) ? "tv" : "movie"}/${encodeURIComponent(id)}`;
+  }
+
+  /** "S01E02", "S01E02-E03" for an entry's parsed episode. */
+  function episodeCode(ep) {
+    if (!ep) return "";
+    const pad = n => String(n).padStart(2, "0");
+    const last = ep.episodes[ep.episodes.length - 1];
+    return `S${pad(ep.season)}E${pad(ep.episodes[0])}${ep.episodes.length > 1 ? `-E${pad(last)}` : ""}`;
+  }
+
+  function fileLink(entry, i) {
+    const name = entry.path.split("/").pop();
+    return `<a href="/player.html?path=${encodeURIComponent(entry.path)}" target="_blank" rel="noopener"
+      title="Screenshots / video" onclick="return openPlayer(event, ${i})">▶ ${escapeHtml(name)}</a>`;
+  }
+
+  function renderCandidate(c, i, entry, year) {
+    const tv = isTv(entry.db);
+    const minutes = entry.file?.minutes;
+    // An episode's length can't tell shows apart.
+    const close = !tv && runtimeMatches(minutes, c.runtime);
+    const obscure = !c.imdb && (c.popularity || 0) <= 1;
+    const meta = [
+      tv
+        ? [c.seasons ? `${c.seasons} season${c.seasons === 1 ? "" : "s"}` : null, c.network || null].filter(Boolean).join(", ") || null
+        : movieFacts(c),
+      c.released || null,
+      c.language && c.language !== "en" ? c.language.toUpperCase() : null,
+      c.score != null ? `match ${Math.round(Math.min(c.score, 1) * 100)}%` : null
+    ].filter(Boolean).join(" · ");
+    const tip = [
+      `TheMovieDB #${c.id}`,
+      c.imdb ? `IMDb ${c.imdb}` : "Not on IMDb",
+      `Popularity ${c.popularity ?? "?"}`,
+      c.aliases?.length ? `Also known as: ${c.aliases.join(", ")}` : null
+    ].filter(Boolean).join("\n");
+
+    return `
+      <div class="candidate ${close || String(c.year) === year ? "likely" : ""} ${obscure ? "obscure" : ""}">
+        <button title="${escapeHtml(tip)}" onclick="answer(${i}, {choice: ${escapeHtml(JSON.stringify({ id: c.id, name: c.name, year: c.year, runtime: c.runtime, studios: c.studios, directors: c.directors, collection: c.collection }))}})">
+          <span class="title">${escapeHtml(c.name)} (${escapeHtml(c.year ?? "?")})</span>
+          <span class="meta">${escapeHtml(meta)}${close ? " · ✓ runtime matches" : ""}</span>
+        </button>
+        <span class="links">
+          <a href="${tmdbUrl(entry.db, c.id)}" target="_blank" rel="noopener" title="Open on TheMovieDB">TMDB</a>
+          ${c.imdb ? `<a href="https://www.imdb.com/title/${encodeURIComponent(c.imdb)}/" target="_blank" rel="noopener" title="Open on IMDb">IMDb</a>` : ""}
+        </span>
+      </div>`;
+  }
+
+  // A TV show's candidates are stored on one of its episodes: show path key -> that entry.
+  const showLeads = new Map();
+
+  function renderQuestion(entry, i, group = 1) {
+    // Episodes share the show's lookup (candidates, queries, guess, error).
+    const lead = !entry.candidates?.length && entry.showKey ? showLeads.get(entry.showKey) || entry : entry;
+    const tv = isTv(entry.db);
+    const parts = entry.path.split("/");
+    parts.pop();
+    const year = fileYear(entry.path);
+    const f = entry.file || {};
+    const fileMeta = [
+      f.minutes ? `${f.minutes} min` : null,
+      f.width && f.height ? `${f.width}×${f.height}` : null
+    ].filter(Boolean).join(" · ");
+    const searched = searchResults.get(entry.path);
+    const candidates = searched?.candidates || lead.candidates || [];
+    const choices = candidates.map(c => renderCandidate(c, i, entry, year)).join("");
+    const empty = entry.ask && !candidates.length
+      ? "Click Preview to look this file up again."
+      : "No matches found.";
+
+    return `
+      <div class="question">
+        <div class="file">
+          ${fileLink(entry, i)}
+          ${fileMeta ? `<span class="filemeta">Your file: ${escapeHtml(fileMeta)}</span>` : ""}
+          ${entry.episode ? `<span class="episode">${escapeHtml(episodeCode(entry.episode))}</span>` : ""}
+        </div>
+        <div class="dir">${escapeHtml(parts.join("/"))}</div>
+        ${tv ? `<div class="group">Which show is this?${group > 1 ? ` Your answer is used for all ${group} unanswered episodes of it.` : ""}</div>` : ""}
+        ${searched
+          ? `<div class="guess">Search results for “${escapeHtml(searched.q)}” · <a href="#" onclick="clearSearch(${i}); return false">back to detected matches</a></div>`
+          : lead.queries?.length ? `<div class="guess">Searched for: ${lead.queries.map(q => `“${escapeHtml(q)}”`).join(", ")}</div>` : ""}
+        <div class="choices">${choices || `<span class="muted">${empty}</span>`}</div>
+        <div class="row">
+          <input id="search-${i}" class="search" placeholder="Search TheMovieDB (${tv ? "show name" : "title"} year)" value="${escapeHtml(searched?.q || lead.guess || "")}"
+            onkeydown="if (event.key === 'Enter') searchFor(${i})">
+          <button onclick="searchFor(${i})">Search</button>
+        </div>
+        <div class="row">
+          <input id="tmdb-${i}" placeholder="TheMovieDB id" inputmode="numeric">
+          <button onclick="answer(${i}, {id: $('tmdb-${i}').value.trim()})">Use id</button>
+          <button onclick="answer(${i}, {skip: true})">Skip this file</button>
+          ${tv && group > 1 ? `<button onclick="answer(${i}, {skip: true, wholeShow: true})">Skip all ${group}</button>` : ""}
+        </div>
+        ${lead.error ? `<div class="error">Lookup error: ${escapeHtml(lead.error)}</div>` : ""}
+      </div>`;
+  }
+
+  const REASONS = {
+    only: "only match",
+    title: "unique title",
+    year: "year in name",
+    runtime: "runtime match",
+    show: "same show as other episodes",
+    noepisode: "no season/episode number in the name"
+  };
+
+  function renderDecided(entry, i) {
+    const parts = entry.path.split("/");
+    parts.pop();
+    // Decisions saved before runtime/studio/director/series were kept: look those up.
+    const factsKey = entry.choice && `${isTv(entry.db) ? "tv" : "movie"}:${entry.choice.id}`;
+    if (entry.choice && !entry.choice.directors) loadFacts([factsKey], renderDecisions);
+    const m = entry.choice && !entry.choice.directors && titleFacts.get(factsKey)
+      ? { ...entry.choice, ...titleFacts.get(factsKey), name: entry.choice.name, year: entry.choice.year }
+      : entry.choice;
+    const badge = entry.status === "auto"
+      ? `<span class="badge auto" title="Matched automatically">auto${entry.reason ? " · " + REASONS[entry.reason] : ""}</span>`
+      : entry.status === "answered"
+        ? `<span class="badge answered">you chose</span>`
+        : `<span class="badge skipped">skipped${REASONS[entry.reason] ? " · " + REASONS[entry.reason] : ""}</span>`;
+    const movie = m
+      ? `${escapeHtml(movieLabel(m))} <span class="muted">· ${escapeHtml(movieFacts(m, { runtime: !isTv(entry.db), tv: isTv(entry.db) }) || "details not looked up yet")}</span>
+         ${entry.episode ? `<span class="episode">${escapeHtml(episodeCode(entry.episode))}</span>` : ""}
+         <a href="${tmdbUrl(entry.db, m.id)}" target="_blank" rel="noopener">TMDB</a>`
+      : `<span class="muted">—</span>`;
+
+    return `
+      <div class="decided">
+        <div class="path">${fileLink(entry, i)}<div class="dir">${escapeHtml(parts.join("/"))}</div></div>
+        <div class="movie">${movie}</div>
+        ${badge}
+        <button onclick="changeDecision(${i})" title="Ask about this file again">Change</button>
+      </div>`;
+  }
+
+  // Scan updates arrive quickly: redraw at most once per frame, and only when the
+  // change affects what is listed (so a half-typed TheMovieDB id isn't wiped).
+  let renderQueued = false;
+  function updateDecisions(entries) {
+    let affectsList = false;
+    const shownPaths = new Set(shown.map(e => e.path));
+    for (const entry of entries) {
+      const wasShown = shownPaths.has(entry.path);
+      decisions.set(entry.path, entry);
+      if (wasShown || view !== "pending" || entry.status === "pending") affectsList = true;
+    }
+    if (!affectsList) {
+      renderCounts();
+      return;
+    }
+    if (!renderQueued) {
+      renderQueued = true;
+      requestAnimationFrame(() => {
+        renderQueued = false;
+        renderDecisions();
+      });
+    }
+  }
+
+  function renderCounts() {
+    const total = decisions.size;
+    const pending = pendingCount();
+    $("decisionsPanel").classList.toggle("hidden", total === 0);
+    $("viewPending").textContent = `Needs answer (${pending})`;
+    $("viewAll").textContent = `All (${total})`;
+
+    const counts = { auto: 0, answered: 0, skipped: 0 };
+    for (const e of decisions.values()) if (e.status in counts) counts[e.status]++;
+    $("decisionCounts").textContent =
+      `${counts.auto} auto · ${counts.answered} answered · ${counts.skipped} skipped · ${pending} need an answer`;
+    $("decisionHint").classList.toggle("hidden", view !== "pending");
+  }
+
+  function renderDecisions() {
+    renderCounts();
+    const filter = $("decisionFilter").value.trim().toLowerCase();
+    const matching = [...decisions.values()].filter(e =>
+      (view === "all" || e.status === "pending") &&
+      (!filter || e.path.toLowerCase().includes(filter) || movieLabel(e.choice).toLowerCase().includes(filter))
+    );
+
+    showLeads.clear();
+    for (const e of decisions.values()) {
+      if (e.showKey && e.candidates?.length && !showLeads.has(e.showKey)) showLeads.set(e.showKey, e);
+    }
+
+    // Unanswered episodes of the same show are one question.
+    const groups = new Map();
+    shown = matching.filter(e => {
+      if (e.status !== "pending" || !e.showKey) return true;
+      const count = groups.get(e.showKey);
+      groups.set(e.showKey, (count || 0) + 1);
+      return !count;
+    });
+
+    $("decisions").innerHTML = shown.length
+      ? shown.map((e, i) => e.status === "pending" ? renderQuestion(e, i, groups.get(e.showKey) || 1) : renderDecided(e, i)).join("")
+      : `<p class="muted">${filter ? "Nothing matches the filter." : view === "pending" ? "Nothing needs an answer." : "No files scanned yet."}</p>`;
+  }
+
+  // Manual TheMovieDB searches, by file path: { q, candidates }.
+  const searchResults = new Map();
+
+  async function searchFor(index) {
+    const entry = shown[index];
+    const q = $(`search-${index}`)?.value.trim();
+    if (!entry || !q) return;
+    setStatus(`Searching TheMovieDB for “${q}”…`, "running");
+    try {
+      const params = new URLSearchParams({ q, language: currentConfig().language, db: entry.db });
+      const response = await fetch(`/api/search?${params}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      searchResults.set(entry.path, { q, candidates: result.candidates });
+      setStatus(`${result.candidates.length} result(s) for “${q}”.`, result.candidates.length ? "success" : "error");
+      renderDecisions();
+    } catch (error) {
+      setStatus(`Search failed: ${error.message}`, "error");
+    }
+  }
+
+  function clearSearch(index) {
+    const entry = shown[index];
+    if (!entry) return;
+    searchResults.delete(entry.path);
+    renderDecisions();
+  }
+
+  async function putDecision(entry, body) {
+    const response = await fetch("/api/decisions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ db: entry.db, path: entry.path, language: currentConfig().language, ...body })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      setStatus(result.error || "Unable to save.", "error");
+      return null;
+    }
+    // Other episodes of the same show answered along with it.
+    const { others = [], ...updated } = result;
+    for (const other of [updated, ...others]) {
+      decisions.set(other.path, other);
+      searchResults.delete(other.path);
+    }
+    renderDecisions();
+    return updated;
+  }
+
+  async function answer(index, body) {
+    const entry = shown[index];
+    if (!entry) return;
+    if ("id" in body && !/^\d+$/.test(body.id)) {
+      setStatus("Enter a numeric TheMovieDB id.", "error");
+      return;
+    }
+
+    if (await putDecision(entry, body) && !currentJob && pendingCount() === 0) {
+      setStatus("All files answered. Click Preview to build the plan.", "success");
+    }
+  }
+
+  async function changeDecision(index) {
+    const entry = shown[index];
+    if (!entry) return;
+    const result = await putDecision(entry, { ask: true });
+    if (result) {
+      setStatus(result.candidates?.length
+        ? `Pick a new match for ${entry.path.split("/").pop()}.`
+        : `${entry.path.split("/").pop()} will be looked up again on the next Preview.`);
+    }
+  }
+
+  /* ---------- Video popup ---------- */
+
+  let playerEntry = null;
+  let playerTab = "shots";
+
+  function openPlayer(event, index) {
+    // Let Ctrl/Cmd/Shift/middle-click open the video player in a new tab.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1) return true;
+
+    const entry = shown[index];
+    if (!entry) return false;
+
+    playerEntry = entry;
+    $("playerPick").hidden = true;
+    const parts = entry.path.split("/");
+    const name = parts.pop();
+    $("playerName").textContent = name;
+    $("playerDir").textContent = parts.join("/");
+
+    $("player").showModal();
+    showTab(playerTab);
+    return false;
+  }
+
+  function showTab(tab) {
+    playerTab = tab;
+    $("tabShots").classList.toggle("active", tab === "shots");
+    $("tabVideo").classList.toggle("active", tab === "video");
+    $("shotsPane").hidden = tab !== "shots";
+    $("videoPane").hidden = tab !== "video";
+
+    if (tab === "shots") {
+      stopVideo();
+      if ($("shots").dataset.path !== playerEntry.path) loadShots(false);
+    } else {
+      startVideo();
+    }
+  }
+
+  function formatTime(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  async function loadShots(shuffle) {
+    const entry = playerEntry;
+    const q = `path=${encodeURIComponent(entry.path)}`;
+    $("shots").dataset.path = entry.path;
+    $("shots").innerHTML = "";
+    $("shotZoom").hidden = true;
+    $("shotsStatus").textContent = "Reading video…";
+
+    const response = await fetch(`/api/frames?${q}&count=10${shuffle ? "&shuffle=1" : ""}`);
+    const data = await response.json().catch(() => ({}));
+    if (playerEntry !== entry) return;
+
+    if (!response.ok) {
+      $("shotsStatus").textContent = data.error || "Unable to read video.";
+      return;
+    }
+
+    let loaded = 0;
+    const total = data.times.length;
+    const progress = () => {
+      $("shotsStatus").textContent = loaded < total
+        ? `Extracting screenshots… ${loaded} of ${total}`
+        : `${total} random screenshots. Click one to enlarge.`;
+    };
+    progress();
+
+    $("shots").innerHTML = data.times.map(t => `
+      <div class="shot" data-t="${t}">
+        <img loading="lazy" alt="" src="/api/frame?${q}&t=${t}">
+        <span class="time">${formatTime(t)}</span>
+      </div>`).join("");
+
+    for (const shot of $("shots").querySelectorAll(".shot")) {
+      const img = shot.querySelector("img");
+      img.addEventListener("load", () => { loaded++; progress(); });
+      img.addEventListener("error", () => {
+        loaded++;
+        progress();
+        shot.classList.add("failed");
+        shot.textContent = `No frame at ${formatTime(shot.dataset.t)}`;
+      });
+      shot.addEventListener("click", () => {
+        if (shot.classList.contains("failed")) return;
+        $("shotZoomImg").src = img.src;
+        $("shotZoomTime").textContent = formatTime(shot.dataset.t);
+        $("shotZoom").hidden = false;
+      });
+    }
+  }
+
+  function startVideo() {
+    const src = `/api/media?path=${encodeURIComponent(playerEntry.path)}`;
+    const video = $("playerVideo");
+    $("playerError").hidden = true;
+    $("playerDownload").href = src;
+    $("playerDownload").download = playerEntry.path.split("/").pop();
+    if (video.getAttribute("src") !== src) video.src = src;
+    video.play().catch(() => {});
+  }
+
+  function stopVideo() {
+    const video = $("playerVideo");
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+
+  /* The same player for a Review title: every video in its folder, picked from a list. */
+
+  let playerVideos = [];
+
+  /** Open the player on a list of videos ({ path, name, size }), with a picker when there are several. */
+  function openVideos(videos) {
+    playerVideos = videos;
+    $("playerPick").innerHTML = videos
+      .map((v, i) => `<option value="${i}">${escapeHtml(v.name)} (${formatBytes(v.size)})</option>`).join("");
+    $("playerPick").hidden = videos.length < 2;
+    $("player").showModal();
+    pickVideo(0);
+  }
+
+  async function previewTitle(index) {
+    const m = reviewRowsShown[index];
+    if (!m) return;
+    try {
+      const response = await fetch(`/api/review/videos?${new URLSearchParams({ dir: review.dir, folder: m.folder })}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      if (!data.videos.length) return setReviewStatus(`No video file in ${m.folder}.`, "error");
+      // A movie's main file is its largest; episodes stay in name order.
+      openVideos(m.kind === "tv" || reviewLocation?.kind === "tv"
+        ? data.videos
+        : [...data.videos].sort((a, b) => b.size - a.size));
+    } catch (error) {
+      setReviewStatus(`Could not open ${m.folder}: ${error.message}`, "error");
+    }
+  }
+
+  function pickVideo(i) {
+    const video = playerVideos[i];
+    if (!video) return;
+    $("playerPick").value = String(i);
+    playerEntry = { path: video.path };
+    const parts = video.path.split("/");
+    $("playerName").textContent = parts.pop();
+    $("playerDir").textContent = parts.join("/");
+    showTab(playerTab);
+  }
+
+  function closePlayer() {
+    $("player").close();
+  }
+
+  // Stop playback and release the stream whenever the popup closes (button, Esc, backdrop).
+  $("player").addEventListener("close", () => {
+    stopVideo();
+    $("shotZoom").hidden = true;
+  });
+
+  $("player").addEventListener("cancel", event => {
+    if (!$("shotZoom").hidden) {
+      event.preventDefault();
+      $("shotZoom").hidden = true;
+    }
+  });
+
+  $("player").addEventListener("click", event => {
+    if (event.target === $("player")) closePlayer();
+  });
+
+  $("playerVideo").addEventListener("error", () => {
+    if ($("playerVideo").getAttribute("src")) $("playerError").hidden = false;
+  });
+
+  /* ---------- Plan ---------- */
+
+  /** "+ 2 subtitles · info.yaml (new)" under a plan row's destination. */
+  function extrasNote(item) {
+    const parts = [];
+    const subs = item.subtitles?.length || 0;
+    if (subs) parts.push(`${subs} subtitle${subs === 1 ? "" : "s"}`);
+    if (item.info) parts.push(item.info.created ? "info.yaml (new)" : "info.yaml");
+    if (!parts.length) return "";
+    const title = [...(item.subtitles || []), ...(item.info ? [item.info] : [])].map(e => e.to).join("\n");
+    return `<div class="muted" style="font-size: 12px" title="${escapeHtml(title)}">+ ${escapeHtml(parts.join(" · "))}</div>`;
+  }
+
+  function renderPlan(results = null) {
+    const has = Boolean(plan);
+    $("planPanel").classList.toggle("hidden", !has);
+    $("executeBtn").disabled = !has || Boolean(plan?.executedAt) || Boolean(currentJob);
+    $("exportBtn").disabled = !has || Boolean(currentJob);
+    if (!has) return;
+
+    const c = plan.config;
+    const kids = plan.items.filter(item => item.kids).length;
+    $("planMeta").textContent =
+      `${plan.items.length} change${plan.items.length === 1 ? "" : "s"} · ` +
+      (c.kidsOutput ? `${kids} to kids folder · ` : "") +
+      `${c.action} · conflict: ${c.conflict} · ` +
+      `from ${c.input} · created ${new Date(plan.createdAt).toLocaleString()}` +
+      (plan.executedAt ? ` · executed ${new Date(plan.executedAt).toLocaleString()}` : "");
+
+    $("resultHead").classList.toggle("hidden", !results);
+    $("planRows").innerHTML = plan.items.map((item, i) => {
+      const m = item.match;
+      const r = results?.[i];
+      return `<tr>
+        <td>${escapeHtml(item.from)}</td>
+        <td>${escapeHtml(item.to)}${extrasNote(item)}</td>
+        <td>${m ? escapeHtml(`${m.name ?? "#" + m.id}${m.year ? ` (${m.year})` : ""}${m.episode ? ` ${m.episode}` : ""}${m.title ? ` · ${m.title}` : ""}`) : ""}
+          ${m && movieFacts(m, { runtime: !m.episode, tv: Boolean(m.episode) }) ? `<div class="muted">${escapeHtml(movieFacts(m, { runtime: !m.episode, tv: Boolean(m.episode) }))}</div>` : ""}</td>
+        ${results ? `<td class="r-${r?.result || ""}">${escapeHtml(r ? r.result + (r.error ? `: ${r.error}` : "") : "")}</td>` : ""}
+      </tr>`;
+    }).join("") || `<tr><td colspan="3" class="muted">Nothing to rename.</td></tr>`;
+  }
+
+  async function loadPlan() {
+    const response = await fetch("/api/plan");
+    plan = response.ok ? await response.json() : null;
+    renderPlan();
+  }
+
+  /* ---------- Jobs ---------- */
+
+  // Adding to textContent would copy the whole log for every line: append instead,
+  // and scroll at most once per frame.
+  let logScrollQueued = false;
+  function appendLog(text) {
+    const log = $("log");
+    log.append(text);
+    if (!logScrollQueued) {
+      logScrollQueued = true;
+      requestAnimationFrame(() => {
+        logScrollQueued = false;
+        log.scrollTop = log.scrollHeight;
+      });
+    }
+  }
+
+  function setProgress(done, total) {
+    $("progressWrap").classList.toggle("hidden", !total);
+    $("progressBar").style.width = total ? `${Math.round((done / total) * 100)}%` : "0";
+  }
+
+  function cancelJob() {
+    if (currentJob) currentJob.controller.abort();
+  }
+
+  /** POST to an SSE endpoint, calling handlers[event](data) for each event. */
+  async function runJob({ url, body, label, handlers }) {
+    if (currentJob) return;
+
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    const job = { controller, lastOutputAt: startedAt, detail: "", finished: false };
+
+    const tick = () => {
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      const quiet = Math.floor((Date.now() - job.lastOutputAt) / 1000);
+      let msg = `${label}… ${elapsed}s`;
+      if (job.detail) msg += ` — ${job.detail}`;
+      if (quiet >= 20) {
+        msg += ` (no response for ${quiet}s; TheMovieDB may be slow or rate-limiting)`;
+      } else if (quiet >= 5) {
+        msg += ` (waiting on TheMovieDB)`;
+      }
+      setStatus(msg, "running");
+    };
+
+    currentJob = job;
+    job.timer = setInterval(tick, 1000);
+    $("previewBtn").disabled = true;
+    renderPlan();
+    tick();
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        job.finished = true;
+        setStatus(error.error || `Request failed (HTTP ${response.status}).`, "error");
+        return;
+      }
+
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += value;
+        const events = buffer.split("\n\n");
+        buffer = events.pop();
+
+        for (const rawEvent of events) {
+          const eventName = rawEvent.match(/^event: (.+)$/m)?.[1];
+          const dataLine = rawEvent.match(/^data: (.+)$/m)?.[1];
+          if (!eventName || !dataLine) continue;
+
+          const data = JSON.parse(dataLine);
+          job.lastOutputAt = Date.now();
+
+          if (eventName === "log") appendLog(data.text);
+          if (eventName === "error") {
+            job.finished = true;
+            setStatus(`Error: ${data.message}`, "error");
+            $("logDetails").open = true;
+          }
+          if (eventName === "done") job.finished = true;
+          handlers[eventName]?.(data, job, startedAt);
+        }
+      }
+
+      if (!job.finished) {
+        setStatus("Connection to server closed before the job finished.", "error");
+      }
+    } catch (error) {
+      if (error.name === "AbortError") {
+        setStatus("Cancelled. Everything finished so far has been saved.", "error");
+        appendLog("\n[cancelled by user]\n");
+      } else {
+        setStatus(`Request failed: ${error.message}`, "error");
+      }
+    } finally {
+      clearInterval(job.timer);
+      currentJob = null;
+      setProgress(0, 0);
+      $("previewBtn").disabled = false;
+      renderPlan(job.results);
+    }
+  }
+
+  async function preview() {
+    const config = currentConfig();
+    $("log").textContent = "";
+    plan = null;
+    renderPlan();
+    await loadDecisions();
+
+    await runJob({
+      url: "/api/preview",
+      body: config,
+      label: "Previewing",
+      handlers: {
+        stage(data, job) {
+          appendLog(`\n== ${data.command}\n\n`);
+          job.detail = data.name === "scan" ? "looking up files" : "building plan";
+        },
+        progress(data, job) {
+          const skipped = data.skipped ? `, ${data.skipped} already known` : "";
+          job.detail = `looked up ${data.scanned} of ${data.total} new files${skipped}`;
+          setProgress(data.scanned, data.total);
+        },
+        planProgress(data, job) {
+          const pct = data.total ? Math.round((data.planned / data.total) * 100) : 100;
+          job.detail = `building plan ${pct}% (${data.planned} of ${data.total} files)`;
+          setProgress(data.planned, data.total);
+        },
+        batch(data) {
+          updateDecisions(data.entries);
+        },
+        plan(data) {
+          plan = data;
+        },
+        done(data, job, startedAt) {
+          const secs = Math.round((Date.now() - startedAt) / 1000);
+          if (data.status === "needs-answers") {
+            setStatus(`${data.pending} file${data.pending === 1 ? "" : "s"} need an answer before the plan can be built. Answer below, then click Preview again.`, "error");
+            loadDecisions();
+          } else {
+            setStatus(`Plan ready: ${data.count} change${data.count === 1 ? "" : "s"} (${secs}s). Review it, then Execute or Export.`, "success");
+          }
+        }
+      }
+    });
+  }
+
+  async function executePlan() {
+    if (!plan) return;
+    const c = plan.config;
+    const confirmed = confirm(
+      `Apply ${plan.items.length} change(s) now?\n\nAction: ${c.action}\nConflict: ${c.conflict}\n\n` +
+      `Exactly the changes in the plan will be made.`
+    );
+    if (!confirmed) return;
+
+    const results = [];
+
+    await runJob({
+      url: "/api/execute",
+      label: "Executing plan",
+      handlers: {
+        item(data, job) {
+          results[data.index] = data;
+          job.results = results;
+          job.detail = `${data.index + 1} of ${data.total}`;
+          setProgress(data.index + 1, data.total);
+          appendLog(`${data.result.toUpperCase()}: ${data.from} → ${data.to}${data.error ? ` (${data.error})` : ""}\n`);
+          const x = data.extras;
+          if (x && x.done + x.skipped + x.failed) {
+            appendLog(`    + subtitles/info.yaml: ${x.done} done, ${x.skipped} skipped, ${x.failed} failed\n`);
+            for (const message of x.errors || []) appendLog(`      FAILED: ${message}\n`);
+          }
+        },
+        done(data) {
+          plan.executedAt = new Date().toISOString();
+          const x = data.extras;
+          const summary = `${data.done} done, ${data.skipped} skipped, ${data.failed} failed` +
+            (x && x.done + x.skipped + x.failed ? ` (subtitles/info.yaml: ${x.done} done, ${x.skipped} skipped, ${x.failed} failed)` : "");
+          setStatus(
+            data.cancelled ? `Cancelled after: ${summary}.` : `Execution finished: ${summary}.`,
+            data.failed || data.cancelled ? "error" : "success"
+          );
+        }
+      }
+    });
+  }
+
+  function exportPlan() {
+    if (!plan) return;
+    const link = document.createElement("a");
+    link.href = "/api/plan/script";
+    link.download = "filebot-plan.sh";
+    link.click();
+    setStatus("Downloaded filebot-plan.sh");
+  }
+
+  /* ---------- Tabs ---------- */
+
+  const PAGES = ["rename", "review", "backup"];
+
+  function showPage(target, { push = true } = {}) {
+    let [page, sub] = String(target || "").split("/");
+    if (!PAGES.includes(page)) page = "rename";
+    for (const name of PAGES) {
+      const active = name === page;
+      $(`page-${name}`).hidden = !active;
+      $(`tab-${name}`).classList.toggle("active", active);
+      $(`tab-${name}`).setAttribute("aria-selected", String(active));
+    }
+    const hash = page === "review" && sub ? `#review/${sub}` : `#${page}`;
+    if (push && location.hash !== hash) history.replaceState(null, "", hash);
+    if (page === "review") {
+      if (sub) openLocation(sub, "all", { push: false });
+      else showOverview();
+    }
+    if (page === "backup") bkOpen();
+  }
+
+  /* ---------- Review ---------- */
+
+  const REVIEW_STATUSES = [
+    ["confirmed", "Confirmed"],
+    ["auto", "Auto"],
+    ["review", "Review"],
+    ["mismatch", "Mismatch"],
+    ["not_categorised", "Not categorised"]
+  ];
+  const REVIEW_LABEL = Object.fromEntries(REVIEW_STATUSES);
+  const REVIEW_ORDER = Object.fromEntries(REVIEW_STATUSES.map(([s], i) => [s, i]));
+  let review = null;
+  let reviewView = "all";
+  let reviewSort = { key: "folder", dir: 1 };
+
+  function setReviewStatus(message, state = "") {
+    $("reviewStatusText").textContent = message;
+    $("reviewStatus").className = "status" + (state ? " " + state : "");
+  }
+
+  /* Settings and the overview of the four libraries. */
+
+  const RS_FIELDS = {
+    moviesDir: "rsMoviesDir", kidsMoviesDir: "rsKidsMoviesDir", movieFormat: "rsMovieFormat",
+    tvDir: "rsTvDir", kidsTvDir: "rsKidsTvDir", tvFormat: "rsTvFormat"
+  };
+  let reviewConfig = null;
+  let reviewLocations = [];
+  let reviewLocation = null; // the open library: { key, label, kind, dir }
+
+  async function loadReviewSettings() {
+    const response = await fetch("/api/review/config");
+    reviewConfig = await response.json();
+    for (const [key, id] of Object.entries(RS_FIELDS)) $(id).value = reviewConfig[key] || "";
+    renderRatingChoices();
+    const configured = reviewConfig.locations.some(l => reviewConfig[l.dirKey]);
+    if (!configured) $("reviewSettings").open = true;
+  }
+
+  const RATING_FIELDS = { kidsMovieRatings: ["rsKidsMovieRatings", "movie"], kidsTvRatings: ["rsKidsTvRatings", "tv"] };
+
+  function renderRatingChoices() {
+    for (const [key, [id, kind]] of Object.entries(RATING_FIELDS)) {
+      const chosen = new Set(reviewConfig[key] || []);
+      $(id).innerHTML = (reviewConfig.ratingOptions?.[kind] || []).map(r => `
+        <label><input type="checkbox" value="${escapeHtml(r)}" ${chosen.has(r) ? "checked" : ""}>${escapeHtml(r)}</label>`).join("");
+    }
+  }
+
+  async function saveReviewSettings() {
+    const body = Object.fromEntries(Object.entries(RS_FIELDS).map(([key, id]) => [key, $(id).value.trim()]));
+    for (const [key, [id]] of Object.entries(RATING_FIELDS)) {
+      body[key] = [...$(id).querySelectorAll("input:checked")].map(i => i.value);
+    }
+    $("rsSaveBtn").disabled = true;
+    const put = async extra => {
+      const response = await fetch("/api/review/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, ...extra })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      return data;
+    };
+    try {
+      // Titles whose automatic kid friendly status the new kids ratings change (and move).
+      setReviewStatus("Checking what the new settings change…", "running");
+      const { kids: changes } = await put({ dryRun: true });
+      if (changes.length) {
+        const moving = changes.filter(c => c.moveTo);
+        const lines = changes.slice(0, 15).map(c =>
+          `  ${c.name || c.folder}: ${isKids(c.to) ? "kid friendly" : "not kid friendly"}${c.moveTo ? `, moves to ${c.moveTo}` : ""}`);
+        if (changes.length > 15) lines.push(`  …and ${changes.length - 15} more`);
+        const ok = confirm(`With these kids ratings, ${changes.length} title(s) change kid friendly status` +
+          `${moving.length ? ` and ${moving.length} folder(s) move` : ""}:\n\n${lines.join("\n")}\n\n` +
+          `Titles marked kid friendly (or not) by hand don't change. Save the settings and apply this?`);
+        if (!ok) {
+          setReviewStatus("Settings not saved.");
+          return;
+        }
+        setReviewStatus(`Saving and moving ${moving.length} folder(s)…`, "running");
+      }
+      const data = await put({});
+      reviewConfig = data;
+      for (const [key, id] of Object.entries(RS_FIELDS)) $(id).value = data[key] || "";
+      renderRatingChoices();
+      const k = data.kids;
+      setReviewStatus(`Settings saved.${k?.updated ? ` ${k.updated} title(s) changed kid friendly status; ${k.moved.length} moved.` : ""}` +
+        `${k?.failed.length ? ` Not done: ${k.failed.join("; ")}` : ""}`, k?.failed.length ? "error" : "success");
+      $("reviewSettings").open = false;
+      showPage("review");
+    } catch (error) {
+      setReviewStatus(`Could not save the settings: ${error.message}`, "error");
+    } finally {
+      $("rsSaveBtn").disabled = false;
+    }
+  }
+
+  async function showOverview() {
+    if (findAll) findAll.stopped = true;
+    if (reanalysing) reanalysing.stopped = true;
+    reanalysis.clear();
+    review = null;
+    reviewLocation = null;
+    rematches.clear();
+    $("reviewPanel").classList.add("hidden");
+    $("reviewOverview").classList.remove("hidden");
+    if (!reviewConfig) await loadReviewSettings();
+    setReviewStatus("Counting…", "running");
+    try {
+      const response = await fetch("/api/review/locations");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      reviewLocations = data.locations;
+      renderLocations();
+      setReviewStatus("");
+    } catch (error) {
+      setReviewStatus(error.message, "error");
+    }
+  }
+
+  function renderLocations() {
+    $("reviewLocations").innerHTML = reviewLocations.map(l => {
+      if (!l.dir) {
+        return `<div class="location off"><h3>${escapeHtml(l.label)}</h3>
+          <div class="muted">Not set. Add the folder in Library settings above.</div></div>`;
+      }
+      if (l.error) {
+        return `<div class="location off"><h3>${escapeHtml(l.label)}</h3>
+          <div class="path">${escapeHtml(l.dir)}</div><div class="error">${escapeHtml(l.error)}</div></div>`;
+      }
+      const bar = l.total
+        ? REVIEW_STATUSES.map(([s, label]) => l.counts[s]
+          ? `<div class="s-${s}" style="width:${(l.counts[s] / l.total) * 100}%" title="${label}: ${l.counts[s]}"></div>` : "").join("")
+        : "";
+      const counts = REVIEW_STATUSES.map(([s, label]) => `
+        <button class="s-${s}${l.counts[s] ? "" : " zero"}" onclick="event.stopPropagation(); openLocation('${l.key}', '${s}')">
+          <span class="dot"></span>${label}<span class="n">${l.counts[s]}</span>
+        </button>`).join("") + (l.counts.wrongPath == null ? "" : `
+        <button class="s-wrongpath wrong${l.counts.wrongPath ? "" : " zero"}" onclick="event.stopPropagation(); openLocation('${l.key}', 'wrongpath')"
+          title="The folder or file name doesn't match the naming convention, or it's in the wrong library">
+          <span class="dot"></span>Wrong path<span class="n">${l.counts.wrongPath}</span>
+        </button>`);
+      return `<div class="location" onclick="openLocation('${l.key}')" title="Open ${escapeHtml(l.label)}">
+        <h3>${escapeHtml(l.label)}<span class="total">${l.total}</span></h3>
+        <div class="path">${escapeHtml(l.dir)}</div>
+        <div class="review-bar">${bar}</div>
+        <div class="counts">${counts}</div>
+      </div>`;
+    }).join("");
+  }
+
+  async function openLocation(key, view = "all", { push = true } = {}) {
+    if (!reviewConfig) await loadReviewSettings();
+    const def = reviewConfig.locations.find(l => l.key === key);
+    const dir = def && reviewConfig[def.dirKey];
+    if (!dir) return showPage("review");
+    if (findAll) findAll.stopped = true;
+    if (reanalysing) reanalysing.stopped = true;
+    reanalysis.clear();
+    reviewLocation = { ...def, dir };
+    reviewView = view;
+    rematches.clear();
+    if (push) history.replaceState(null, "", `#review/${key}`);
+    $("reviewOverview").classList.add("hidden");
+    $("reviewTitle").textContent = def.label;
+    $("reviewPath").textContent = dir;
+    await loadReview();
+  }
+
+  async function loadReview() {
+    const { dir, key } = reviewLocation;
+    setReviewStatus(`Reading ${dir}…`, "running");
+    try {
+      const response = await fetch(`/api/review?dir=${encodeURIComponent(dir)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to read the folder");
+      if (reviewLocation?.key !== key) return; // another library was opened meanwhile
+      review = data;
+      setReviewStatus("");
+      $("reviewPanel").classList.remove("hidden");
+      renderReview();
+    } catch (error) {
+      review = null;
+      $("reviewPanel").classList.add("hidden");
+      setReviewStatus(error.message, "error");
+    }
+  }
+
+  function setReviewView(view) {
+    reviewView = reviewView === view ? "all" : view;
+    renderReview();
+  }
+
+
+  function reviewFacts(m) {
+    const facts = m.tmdbId && titleFacts.get(`${m.kind || "movie"}:${m.tmdbId}`);
+    const text = facts ? movieFacts(facts, { runtime: m.kind !== "tv", tv: m.kind === "tv" }) : "";
+    return text ? `<div class="sub">${escapeHtml(text)}</div>` : "";
+  }
+
+  /** Look up the facts the shown rows are missing, a chunk at a time, then show them. */
+  async function loadReviewFacts(rows) {
+    return loadFacts(rows.filter(m => m.tmdbId).map(m => `${m.kind || "movie"}:${m.tmdbId}`), renderReview);
+  }
+
+  // Wanted keys are gathered and looked up together, then each view that asked re-renders.
+  const factsQueue = [];
+  const factsRerender = new Set();
+  let factsTimer = null;
+
+  function loadFacts(wanted, rerender) {
+    for (const k of new Set(wanted)) {
+      if (titleFacts.has(k) || factsLoading.has(k)) continue;
+      factsLoading.add(k);
+      factsQueue.push(k);
+    }
+    if (!factsQueue.length) return;
+    factsRerender.add(rerender);
+    factsTimer ??= setTimeout(flushFacts, 0);
+  }
+
+  async function flushFacts() {
+    factsTimer = null;
+    const keys = factsQueue.splice(0);
+    const rerenders = [...factsRerender];
+    factsRerender.clear();
+    for (let i = 0; i < keys.length; i += 50) {
+      const chunk = keys.slice(i, i + 50);
+      const data = await fetch(`/api/details?ids=${chunk.join(",")}`)
+        .then(r => (r.ok ? r.json() : {}))
+        .catch(() => ({}));
+      // Misses are remembered as null too, so a failed lookup isn't retried on every render.
+      for (const k of chunk) {
+        titleFacts.set(k, data[k] || null);
+        factsLoading.delete(k);
+      }
+      rerenders.forEach(f => f());
+    }
+  }
+
+  // Quality tiers by the main video's resolution, best first: [id, label, lowest height].
+  // 480p and 576p are DVD quality; anything under 480p is very low.
+  const QUALITY_TIERS = [
+    ["veryhigh", "Very high (2160p+)", 1800],
+    ["high", "High (1080p)", 1000],
+    ["medium", "Medium (720p)", 700],
+    ["low", "Low (480p–576p)", 460],
+    ["verylow", "Very low (below 480p)", 0]
+  ];
+  const QUALITY_LABEL = Object.fromEntries(QUALITY_TIERS.map(([t, label]) => [t, label]));
+  function qualityTier(m) {
+    const h = parseInt(m.fileResolution, 10);
+    if (!Number.isFinite(h)) return "unknown";
+    return QUALITY_TIERS.find(([, , min]) => h >= min)[0];
+  }
+  const qualityTitle = (tier, r) => tier === "unknown"
+    ? "Resolution unknown: info.yaml has no file_resolution yet"
+    : `${QUALITY_LABEL[tier].replace(/ \(.*/, "")} quality: the video is ${r}`
+      + (tier === "low" || tier === "verylow" ? ". Worth replacing with a better copy" : "");
+  function qualityBadge(m) {
+    const tier = qualityTier(m);
+    const label = tier === "unknown" ? "?" : m.fileResolution;
+    return `<span class="quality-badge q-${tier}" title="${escapeHtml(qualityTitle(tier, m.fileResolution))}">${escapeHtml(label)}</span>`;
+  }
+
+  /* Kid friendly: auto_yes / auto_no from the ratings, manual_yes / manual_no set here by hand. */
+  const isKids = v => v === "auto_yes" || v === "manual_yes";
+
+  function kidsPicker(m, i) {
+    if (!m.hasInfo || !m.tmdbId) return "";
+    const manual = m.kidFriendly?.startsWith("manual_");
+    const auto = m.kidsAuto ?? (m.kidFriendly && !manual ? isKids(m.kidFriendly) : null);
+    const current = m.kidFriendly === "manual_yes" ? "yes" : m.kidFriendly === "manual_no" ? "no" : "auto";
+    const option = (value, label) => `<option value="${value}"${current === value ? " selected" : ""}>${label}</option>`;
+    return `<select class="kids-select${manual ? " manual" : ""}" onchange="setKids(${i}, this.value)"
+        title="Kid friendly decides whether it goes in the kids library. Auto follows the kids ratings in the library settings; yes and no are kept whatever the ratings say">
+      ${option("auto", `Kids: auto (${auto == null ? "no rating" : auto ? "yes" : "no"})`)}
+      ${option("yes", "Kids: yes (by hand)")}
+      ${option("no", "Kids: no (by hand)")}
+    </select>`;
+  }
+
+  async function setKids(index, value) {
+    const m = reviewRowsShown[index];
+    if (!m) return;
+    const post = async body => {
+      const response = await fetch("/api/review/kids", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dir: review.dir, folder: m.folder, value, ...body })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      return data;
+    };
+    try {
+      const plan = await post({ dryRun: true });
+      if (plan.move) {
+        const ok = plan.move.taken
+          ? confirm(`${m.name || m.folder} should then be in ${plan.move.library}, but ${plan.move.path} already exists, so it stays here.\n\nChange it anyway?`)
+          : confirm(`Mark ${m.name || m.folder} as ${isKids(plan.value) ? "kid friendly" : "not kid friendly"} and move it to ${plan.move.library}?\n\n  from ${m.path}\n  to   ${plan.move.path}`);
+        if (!ok) return renderReview(); // puts the picker back
+      }
+      setReviewStatus(`Updating ${m.folder}…`, "running");
+      const result = await post({});
+      review.movies = review.movies.filter(x => x.folder !== m.folder);
+      if (result.location === reviewLocation.key) {
+        review.movies.push(result.row);
+        review.movies.sort((a, b) => a.folder.localeCompare(b.folder, undefined, { numeric: true, sensitivity: "base" }));
+      }
+      recountReview();
+      const label = { auto_yes: "kid friendly (auto)", auto_no: "not kid friendly (auto)", manual_yes: "kid friendly", manual_no: "not kid friendly" }[result.value];
+      const where = result.moved ? ` Moved to ${reviewConfig.locations.find(l => l.key === result.location)?.label || result.to}.` : "";
+      setReviewStatus(result.moveError
+        ? `${m.folder} is now ${label}, but it couldn't be moved: ${result.moveError}`
+        : `${m.folder} is now ${label}.${where}`, result.moveError ? "error" : "success");
+      renderReview();
+    } catch (error) {
+      setReviewStatus(`Could not change ${m.folder}: ${error.message}`, "error");
+      renderReview();
+    }
+  }
+
+  function renderReview() {
+    if (!review) return;
+    const { counts, total } = review;
+
+    $("reviewBar").innerHTML = total
+      ? REVIEW_STATUSES.map(([s, label]) => counts[s]
+        ? `<div class="s-${s}" style="width:${(counts[s] / total) * 100}%" title="${label}: ${counts[s]}"></div>` : "").join("")
+      : "";
+
+    const tile = (view, label, n, cls = "") => `
+      <button class="${cls}${reviewView === view ? " active" : ""}" onclick="setReviewView('${view}')">
+        <span class="n">${n}</span>
+        <span class="l">${cls ? '<span class="dot"></span>' : ""}${label}</span>
+      </button>`;
+    const noun = reviewLocation?.kind === "tv" ? "shows" : "movies";
+    $("reviewSummary").innerHTML = tile("all", `All ${noun}`, total)
+      + REVIEW_STATUSES.map(([s, label]) => tile(s, label, counts[s], `s-${s}`)).join("")
+      + (counts.wrongPath == null ? "" : tile("wrongpath", "Wrong path", counts.wrongPath, "s-wrongpath"))
+      + (reanalysis.size ? tile("reanalysis", "Reanalysis: check", review.movies.filter(toCheck).length, "s-reanalysis") : "");
+    renderReanalysisBar();
+    const findable = review.movies.filter(needsMatch).length;
+    $("findAllBtn").textContent = findAll ? "Stop" : `Find matches (${findable})`;
+    $("findAllBtn").disabled = !findAll && !findable;
+
+    // Quality filter: options carry counts for the whole library; the choice is kept across renders.
+    const quality = $("reviewQuality").value || "all";
+    const tierCounts = {};
+    for (const m of review.movies) tierCounts[qualityTier(m)] = (tierCounts[qualityTier(m)] || 0) + 1;
+    $("reviewQuality").innerHTML = `<option value="all">Any quality · ${review.movies.length}</option>`
+      + [...QUALITY_TIERS, ["unknown", "Unknown"]].map(([t, label]) => `<option value="${t}"${quality === t ? " selected" : ""}>${label} · ${tierCounts[t] || 0}</option>`).join("");
+
+    const words = $("reviewFilter").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = review.movies.filter(m => {
+      if (reviewView === "wrongpath") { if (!m.pathIssues?.length) return false; }
+      else if (reviewView === "reanalysis") { if (!toCheck(m)) return false; }
+      else if (reviewView !== "all" && m.status !== reviewView) return false;
+      if (quality !== "all" && qualityTier(m) !== quality) return false;
+      if (!words.length) return true;
+      const text = [m.folder, m.name, m.year, m.originalFilename].join(" ").toLowerCase();
+      return words.every(w => text.includes(w));
+    });
+
+    const { key, dir } = reviewSort;
+    const value = m => key === "status" ? REVIEW_ORDER[m.status] : m[key];
+    rows.sort((a, b) => {
+      const x = value(a), y = value(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1; // blanks last
+      if (y == null) return -1;
+      const c = typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+      return c * dir || a.folder.localeCompare(b.folder);
+    });
+
+    for (const th of document.querySelectorAll("#reviewTable th.sortable")) {
+      const label = th.textContent.replace(/ [▲▼]$/, "");
+      th.textContent = label + (th.dataset.sort === key ? (dir > 0 ? " ▲" : " ▼") : "");
+    }
+
+    const shownBytes = rows.reduce((sum, m) => sum + (m.size || 0), 0);
+    $("reviewShown").textContent = (rows.length === total ? `${total} titles` : `${rows.length} of ${total} shown`)
+      + (shownBytes ? ` · ${formatBytes(shownBytes)}` : "");
+    reviewRowsShown = rows;
+    $("reviewRows").innerHTML = rows.length ? rows.map((m, i) => {
+      const tmdb = m.tmdbId
+        ? ` <a href="https://www.themoviedb.org/${m.kind === "tv" ? "tv" : "movie"}/${m.tmdbId}" target="_blank" rel="noopener" class="sub">TMDB</a>` : "";
+      const notes = [];
+      if (m.error) notes.push(m.error);
+      else if (!m.hasInfo) notes.push("No info.yaml");
+      else if (m.status === "not_categorised") {
+        notes.push(m.confidence ? `Unknown confidence: ${m.confidence}` : "No confidence value");
+      }
+      if (runtimeOff(m)) notes.push(`The file runs ${m.fileRuntime} min; TheMovieDB says ${m.runtime} min. Wrong match, or a different cut?`);
+      if (m.videos === 0) notes.push("No video file");
+      else if (m.videos > 1) notes.push(`${m.videos} video files`);
+      return `<tr>
+        <td>${escapeHtml(m.folder)}${m.originalFilename ? `<div class="sub" title="Original file name">${escapeHtml(m.originalFilename)}</div>` : ""}
+          ${notes.length ? `<div class="warn">${escapeHtml(notes.join(" · "))}</div>` : ""}
+          ${(m.pathIssues || []).map(p => `<div class="pathwarn">${escapeHtml(p)}</div>`).join("")}
+          ${m.pathNote ? `<div class="sub">${escapeHtml(m.pathNote)}</div>` : ""}
+          ${verdictLine(m)}</td>
+        <td>${m.name ? escapeHtml(m.name) : '<span class="muted">—</span>'}${tmdb}${reviewFacts(m)}
+          ${m.genres?.length ? `<div class="sub">${escapeHtml(m.genres.join(", "))}</div>` : ""}</td>
+        <td class="num">${m.year ?? ""}</td>
+        <td class="num">${m.rating ? escapeHtml(m.rating) : ""}</td>
+        <td class="num">${m.size != null ? formatBytes(m.size) : ""}</td>
+        <td class="status-cell"><span class="status-badge s-${m.status}"><span class="dot"></span>${REVIEW_LABEL[m.status]}</span>${qualityBadge(m)}${kidsPicker(m, i)}</td>
+        <td class="act"><div class="btns"><button onclick="previewTitle(${i})" title="Random screenshots, or play the video">▶ Preview</button>${m.pathIssues?.length ? `<button onclick="fixPath(${i})" title="Move and rename it for the match it already has">Fix path</button>` : ""}<button onclick="rematch(${i})" title="Search TheMovieDB again and pick the right movie or show">${rematches.has(m.folder) ? "Close" : "Rematch"}</button><button class="del" onclick="deleteTitle(${i})" title="Delete this folder and everything in it">Delete</button></div></td>
+      </tr>${rematches.has(m.folder) ? renderRematch(m, i) : ""}`;
+    }).join("") : `<tr><td colspan="7" class="muted">Nothing matches.</td></tr>`;
+    loadReviewFacts(rows);
+  }
+
+  /* ---------- Review: rematch ---------- */
+
+  // Open rematch panels, by folder: { loading, candidates, queries, guess, q, kind, error }.
+  const rematches = new Map();
+  let reviewRowsShown = [];
+
+  const reviewLanguage = () => $("language").value.trim() || "English";
+
+  async function rematch(index) {
+    const m = reviewRowsShown[index];
+    if (!m) return;
+    if (rematches.has(m.folder)) {
+      rematches.delete(m.folder);
+      return renderReview();
+    }
+    const a = reanalysis.get(m.folder);
+    if (a?.candidates?.length) {
+      // Reanalysis already looked it up: show those options straight away.
+      rematches.set(m.folder, { loading: false, candidates: a.candidates, queries: a.queries, q: a.guess || "", kind: a.kind, suggested: a.auto });
+      return renderReview();
+    }
+    await fetchCandidates(m);
+  }
+
+  /** Open a row's rematch panel and fill it with TheMovieDB's results for the folder. */
+  async function fetchCandidates(m) {
+    const state = { loading: true, candidates: [], kind: m.kind || "movie" };
+    rematches.set(m.folder, state);
+    renderReview();
+    const dir = review.dir;
+    try {
+      const params = new URLSearchParams({ dir, folder: m.folder, language: reviewLanguage() });
+      const response = await fetch(`/api/review/rematch?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      Object.assign(state, data, { q: data.guess || "" });
+    } catch (error) {
+      state.error = error.message;
+    }
+    state.loading = false;
+    if (rematches.get(m.folder) === state && review?.dir === dir) renderReview();
+  }
+
+  const needsMatch = m => m.status === "not_categorised" || m.status === "mismatch" || m.status === "review";
+  let findAll = null; // the running "Find matches": { stopped }
+
+  /** Search for every not categorised and mismatched title, a few at a time, showing each one's options inline. */
+  async function findAllMatches() {
+    if (findAll) {
+      findAll.stopped = true;
+      return;
+    }
+    const run = (findAll = { stopped: false });
+    const dir = review.dir;
+    const queue = review.movies.filter(m => needsMatch(m) && !rematches.get(m.folder)?.candidates?.length);
+    if (["confirmed", "auto", "wrongpath"].includes(reviewView)) reviewView = "all";
+    let done = 0;
+    const progress = () => setReviewStatus(`Finding matches: ${done} of ${queue.length}…`, "running");
+    progress();
+    renderReview();
+    const worker = async () => {
+      while (queue.length && !run.stopped && review?.dir === dir) {
+        const m = queue.shift();
+        await fetchCandidates(m);
+        done += 1;
+        if (!run.stopped) progress();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    findAll = null;
+    if (review?.dir === dir) {
+      setReviewStatus(run.stopped ? `Stopped after ${done}.` : `Found options for ${done} title(s). Click one to use it.`, run.stopped ? "" : "success");
+      renderReview();
+    }
+  }
+
+  async function rematchSearch(index) {
+    const m = reviewRowsShown[index];
+    const state = m && rematches.get(m.folder);
+    if (!state) return;
+    state.q = $(`rq-${index}`).value.trim();
+    state.kind = $(`rk-${index}`).value;
+    if (!state.q) return;
+    Object.assign(state, { loading: true, error: null, searched: state.q });
+    renderReview();
+    try {
+      const db = state.kind === "tv" ? "TheMovieDB::TV" : "TheMovieDB";
+      const params = new URLSearchParams({ q: state.q, db, language: reviewLanguage() });
+      const response = await fetch(`/api/search?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      state.candidates = data.candidates.map(c => ({ ...c, kind: state.kind }));
+    } catch (error) {
+      state.error = error.message;
+    }
+    state.loading = false;
+    renderReview();
+  }
+
+  const seasonName = s => (s === 0 ? "Specials" : `Season ${s}`);
+  const seasonWord = list => (list.length === 1 ? `season ${list[0]}` : `seasons ${list.join(", ")}`);
+  const seasonsText = list => list.map(s => `${seasonName(s.season)} (${s.episodes} episode${s.episodes === 1 ? "" : "s"})`).join(", ");
+
+  function describeFix(fix) {
+    const lines = [`${fix.match.name} (${fix.match.year ?? "?"})${fix.match.rating ? `, rated ${fix.match.rating}` : ""}`, ""];
+    if (fix.seasons) {
+      lines.push(fix.seasons.length
+        ? `Episodes found: ${seasonsText(fix.seasons)}${fix.season != null ? " (season picked by hand)" : ""}`
+        : "No episode could be named.", "");
+    }
+    const m = fix.merge;
+    if (m) {
+      lines.push(`${fix.match.name} is already in\n  ${fix.to}${fix.kids ? " (kids library)" : ""}`,
+        `  with ${m.existingSeasons.length ? seasonsText(m.existingSeasons) : "no episodes"}.`);
+      const adding = (fix.seasons || []).map(s => s.season).filter(s => !m.overlap.includes(s));
+      if (adding.length) lines.push(`${adding.length === 1 ? `${seasonName(adding[0])} is` : `Seasons ${adding.join(", ")} are`} added to it from\n  ${fix.from}`);
+      if (m.overlap.length) lines.push(`It already has ${seasonWord(m.overlap)}: next you choose which copy to keep.`);
+      lines.push(m.videosLeft.length
+        ? `Afterwards ${fix.from} stays: ${m.videosLeft.length} video(s) in it can't be named.`
+        : `Afterwards ${fix.from} is deleted${m.leftovers.length ? `, with what is left in it: ${m.leftovers.slice(0, 5).join(", ")}${m.leftovers.length > 5 ? ` and ${m.leftovers.length - 5} more` : ""}` : ""}.`);
+    } else if (fix.from === fix.to) lines.push(`The folder stays at:\n  ${fix.to}`);
+    else lines.push(`Move the folder\n  from ${fix.from}\n  to   ${fix.to}${fix.kids ? "\n  (the kids library)" : ""}`);
+    if (fix.files.length) {
+      lines.push("", `Rename ${fix.files.length} file(s):`);
+      for (const f of fix.files.slice(0, 12)) lines.push(`  ${f.from}\n    → ${f.to}`);
+      if (fix.files.length > 12) lines.push(`  …and ${fix.files.length - 12} more`);
+    }
+    if (fix.notes.length) {
+      lines.push("", "Notes:");
+      for (const n of fix.notes.slice(0, 8)) lines.push(`  ${n}`);
+      if (fix.notes.length > 8) lines.push(`  …and ${fix.notes.length - 8} more`);
+    }
+    lines.push("", "info.yaml is updated with the new match as confirmed.");
+    return lines.join("\n");
+  }
+
+  /* The plan for a move, with a Season picker for TV that works the plan out again. */
+  let fixState = null; // { body, preview, describe, resolve, detected }
+
+  function renderFix() {
+    const { preview, describe, detected } = fixState;
+    $("fixTitle").textContent = preview.merge ? `Add to ${preview.match.name}` : `Move ${preview.match.name}`;
+    const tv = preview.match.kind === "tv";
+    $("fixSeasonRow").hidden = !tv;
+    if (tv) {
+      const found = (detected || []).map(s => s.season);
+      const most = Math.max(preview.match.seasons || 0, ...found, preview.season ?? 0, 1);
+      const auto = `From the file names${found.length ? ` (${found.map(seasonName).join(", ")})` : ""}`;
+      $("fixSeason").innerHTML = `<option value="">${escapeHtml(auto)}</option>`
+        + Array.from({ length: most + 1 }, (_, s) => `<option value="${s}"${preview.season === s ? " selected" : ""}>${seasonName(s)}</option>`).join("");
+      $("fixSeasonNote").textContent = preview.season != null ? "Every episode in the folder is put in this season." : "";
+    }
+    const choice = preview.kidFriendly === "manual_yes" ? "yes" : preview.kidFriendly === "manual_no" ? "no" : "auto";
+    const option = (value, label) => `<option value="${value}"${choice === value ? " selected" : ""}>${label}</option>`;
+    $("fixKids").innerHTML = option("auto", `Auto from the ratings (${preview.kidsAuto ? "kid friendly" : "not kid friendly"})`)
+      + option("yes", "Kid friendly (by hand)") + option("no", "Not kid friendly (by hand)");
+    $("fixKidsNote").textContent = preview.kids ? "Goes in the kids library." : "";
+    $("fixText").textContent = describe(preview);
+    $("fixGo").disabled = false;
+  }
+
+  /** The options picked in the dialog, as request fields. */
+  const fixOptions = () => ({
+    ...(fixState.preview.match.kind === "tv" && $("fixSeason").value !== "" ? { season: Number($("fixSeason").value) } : {}),
+    kids: $("fixKids").value
+  });
+
+  /** A picker changed: work the plan out again (the season or kids status can change where it goes). */
+  async function fixOptionsChanged() {
+    const state = fixState;
+    $("fixGo").disabled = true;
+    $("fixText").textContent = "Working it out again…";
+    try {
+      const preview = await postMatch({ ...state.body, ...fixOptions(), dryRun: true });
+      if (fixState !== state) return; // closed meanwhile
+      state.preview = preview;
+      renderFix();
+    } catch (error) {
+      $("fixText").textContent = `Could not work it out: ${error.message}`;
+    }
+  }
+
+  function closeFix(go) {
+    if (!fixState) return;
+    const { resolve, preview } = fixState;
+    const options = fixOptions();
+    fixState = null;
+    $("fixDialog").close();
+    resolve(go ? { preview, options } : null);
+  }
+
+  async function postMatch(body) {
+    const response = await fetch("/api/review/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+
+  async function useMatch(index, choice) {
+    const m = reviewRowsShown[index];
+    const state = m && rematches.get(m.folder);
+    const c = state?.candidates[choice];
+    if (!c) return;
+    const body = { dir: review.dir, folder: m.folder, kind: c.kind, id: c.id, score: c.score ?? null, language: reviewLanguage() };
+    setReviewStatus(`Working out where ${c.name} (${c.year ?? "?"}) goes…`, "running");
+    try {
+      const preview = await postMatch({ ...body, dryRun: true });
+      const extra = await confirmFix(body, preview, describeFix);
+      if (!extra) {
+        setReviewStatus("Nothing changed.");
+        return;
+      }
+      setReviewStatus(`Moving ${m.folder}…`, "running");
+      applyFixResult(m, await postMatch({ ...body, ...extra }), "Confirmed");
+    } catch (error) {
+      setReviewStatus(`Could not apply the match: ${error.message}`, "error");
+    }
+  }
+
+  /** Move and rename a title for the match it already has (its confidence stays). */
+  async function fixPath(index) {
+    const m = reviewRowsShown[index];
+    if (!m?.tmdbId) return;
+    const body = { dir: review.dir, folder: m.folder, kind: m.kind || "movie", id: m.tmdbId, keepConfidence: true, language: reviewLanguage() };
+    setReviewStatus(`Working out where ${m.name} goes…`, "running");
+    try {
+      const preview = await postMatch({ ...body, dryRun: true });
+      if (preview.from === preview.to && !preview.files.length) {
+        setReviewStatus(`Nothing to move: with TheMovieDB's current details ${m.folder} is already named right.`);
+        return;
+      }
+      const extra = await confirmFix(body, preview,
+        p => describeFix(p).replace("updated with the new match as confirmed", "updated; its confidence stays as it is"));
+      if (!extra) {
+        setReviewStatus("Nothing changed.");
+        return;
+      }
+      setReviewStatus(`Moving ${m.folder}…`, "running");
+      applyFixResult(m, await postMatch({ ...body, ...extra }), "Fixed");
+    } catch (error) {
+      setReviewStatus(`Could not fix the path: ${error.message}`, "error");
+    }
+  }
+
+  const formatBytes = n => {
+    const units = ["bytes", "KB", "MB", "GB", "TB"];
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) [n, i] = [n / 1024, i + 1];
+    return `${i ? n.toFixed(1) : n} ${units[i]}`;
+  };
+
+  /** Delete a title's folder, after a confirmation that shows what goes with it. */
+  async function deleteTitle(index) {
+    const m = reviewRowsShown[index];
+    if (!m) return;
+    const where = { dir: review.dir, folder: m.folder };
+    try {
+      const response = await fetch(`/api/review/folder?${new URLSearchParams(where)}`);
+      const info = await response.json();
+      if (!response.ok) throw new Error(info.error || `HTTP ${response.status}`);
+      const lines = [
+        `Permanently delete ${m.name ? `${m.name}${m.year ? ` (${m.year})` : ""}` : m.folder}?`,
+        "",
+        info.path,
+        info.symlink
+          ? "(a link to a folder elsewhere: only the link is removed)"
+          : `${info.files} file(s), ${formatBytes(info.bytes)}`,
+        ...info.sample.map(f => `  ${f}`),
+        ...(info.files > info.sample.length ? [`  …and ${info.files - info.sample.length} more`] : []),
+        "",
+        "This can't be undone."
+      ];
+      if (!confirm(lines.join("\n"))) {
+        setReviewStatus("Nothing deleted.");
+        return;
+      }
+      setReviewStatus(`Deleting ${m.folder}…`, "running");
+      const del = await fetch("/api/review/folder", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(where)
+      });
+      const result = await del.json();
+      if (!del.ok) throw new Error(result.error || `HTTP ${del.status}`);
+      rematches.delete(m.folder);
+      review.movies = review.movies.filter(x => x.folder !== m.folder);
+      recountReview();
+      setReviewStatus(`Deleted ${result.deleted} (${result.files} file(s), ${formatBytes(result.bytes)}).`, "success");
+      renderReview();
+    } catch (error) {
+      setReviewStatus(`Could not delete ${m.folder}: ${error.message}`, "error");
+    }
+  }
+
+  /* Two copies of a title: show both and ask which to keep. Resolves "incoming", "existing" or null. */
+
+  let clashResolve = null;
+  let clashCopies = {};
+
+  /** Screenshots or play one of the two copies; the player opens on top of the comparison. */
+  function previewCopy(key) {
+    const c = clashCopies[key];
+    if (!c?.video) return;
+    openVideos([{ path: `${c.path}/${c.video.name}`, name: c.video.name, size: c.video.size }]);
+  }
+
+  function closeClash(choice) {
+    $("clashDialog").close();
+    clashResolve?.(choice);
+    clashResolve = null;
+  }
+
+  function chooseCopy(preview) {
+    const { incoming, existing } = preview.conflict;
+    const copies = [["incoming", "Being moved", incoming], ["existing", "Already there", existing]];
+    const num = (c, f) => (c.video ? f(c.video) : null) ?? null;
+    // Mark the better value of each measure (bigger is better for all of them).
+    const better = (f, c) => {
+      const a = num(incoming, f), b = num(existing, f);
+      return a != null && b != null && a !== b && num(c, f) === Math.max(a, b);
+    };
+    const pixels = v => (v.width && v.height ? v.width * v.height : null);
+    clashCopies = Object.fromEntries(copies.map(([key, , c]) => [key, c]));
+    const seasons = preview.conflict.seasons;
+    $("clashTitle").textContent = `${preview.match.name} (${preview.match.year ?? "?"})${seasons?.length ? `, ${seasonWord(seasons)}` : ""}`;
+    $("clashCopies").innerHTML = copies.map(([key, label, c]) => {
+      const v = c.video;
+      const row = (name, value, isBetter = false) =>
+        `<dt>${name}</dt><dd class="${isBetter ? "better" : ""}">${value == null || value === "" ? '<span class="muted">unknown</span>' : escapeHtml(value)}</dd>`;
+      const quality = v && [v.quality, v.width && v.height ? `${v.width}×${v.height}` : null, v.vcodec?.toUpperCase()].filter(Boolean).join(" · ");
+      const audio = v && [v.acodec?.toUpperCase(), v.channels ? `${v.channels} ch` : null].filter(Boolean).join(" · ");
+      const match = c.info?.name
+        ? `${c.info.name}${c.info.year ? ` (${c.info.year})` : ""}${c.info.confidence ? ` · ${c.info.confidence}` : ""}`
+        : "no info.yaml";
+      return `<div class="copy">
+        <h3>${label}</h3>
+        <div class="path">${escapeHtml(c.path)}</div>
+        <div class="file">${v ? escapeHtml(v.name) : '<span class="muted">No video file</span>'}</div>
+        <dl>
+          ${row("File size", v ? formatBytes(v.size) : null)}
+          ${row("Bitrate", v?.minutes ? `${((v.size * 8) / (v.minutes * 60) / 1e6).toFixed(1)} Mbit/s` : null)}
+          ${row("Run time", v?.minutes ? `${v.minutes} min` : null, better(x => x.minutes, c))}
+          ${row("Video", quality || null, better(pixels, c))}
+          ${row("Audio", audio || null, better(x => x.channels, c))}
+          ${row("Folder", `${c.files} file(s), ${formatBytes(c.bytes)}${c.videos > 1 ? ` · ${c.videos} videos` : ""}`)}
+          ${row("info.yaml", match)}
+        </dl>
+        <div class="copy-actions">
+          ${v ? `<button class="preview" onclick="previewCopy('${key}')">▶ Preview</button>` : ""}
+          <button onclick="closeClash('${key}')">Keep this one</button>
+        </div>
+      </div>`;
+    }).join("");
+    return new Promise(resolve => {
+      clashResolve = resolve;
+      $("clashDialog").showModal();
+    });
+  }
+
+  /**
+   * After a dry run: ask about a clash (which copy to keep) or confirm the move.
+   * Returns the extra request fields to go ahead with, or null to stop.
+   */
+  async function confirmFix(body, preview, describe) {
+    const picked = await new Promise(resolve => {
+      fixState = { body, preview, describe, resolve, detected: preview.seasons };
+      renderFix();
+      $("fixDialog").showModal();
+    });
+    if (!picked) return null;
+    preview = picked.preview;
+    const extra = picked.options; // season (TV) and kids, as the plan shown was worked out with
+    if (preview.conflict) {
+      const keep = await chooseCopy(preview);
+      if (!keep) return null;
+      const { incoming, existing, seasons } = preview.conflict;
+      const question = !preview.merge
+        ? `Delete ${keep === "existing" ? incoming.path : existing.path} and everything in it?`
+        : keep === "existing"
+          ? `Keep the ${seasonWord(seasons)} already in ${preview.to}, and delete this copy of it` +
+            ` (and anything else left in ${incoming.path})?`
+          : `Delete ${existing.path} and everything in it, and put this copy of ${seasonWord(seasons)} in its place?`;
+      return confirm(`${question}\n\nThis can't be undone.`) ? { ...extra, keep } : null;
+    }
+    return extra;
+  }
+
+  /* ---------- Review: reanalyse ---------- */
+
+  const reanalysis = new Map(); // folder -> result of /api/review/reanalyse (or { error })
+  let reanalysing = null; // the running reanalysis: { stopped, done, total }
+  let raResolve = null;
+  let lastKeepConfirmed = true; // the last run's "don't change the confidence of confirmed items"
+
+  const toCheck = m =>
+    ["differs", "unsure", "notfound"].includes(reanalysis.get(m.folder)?.verdict) || (reanalysis.has(m.folder) && runtimeOff(m));
+  const titleOf = t => `${t.name}${t.year ? ` (${t.year})` : ""}`;
+
+  /** The file's length is more than 10% (and 8 min) off TheMovieDB's runtime: often a wrong match. */
+  function runtimeOff(m) {
+    if (!m.runtime || !m.fileRuntime || m.kind === "tv") return false;
+    return Math.abs(m.fileRuntime - m.runtime) > Math.max(8, m.runtime * 0.1);
+  }
+
+  function verdictLine(m) {
+    const a = reanalysis.get(m.folder);
+    if (!a) return "";
+    if (a.error) return `<div class="verdict notfound">Reanalysis failed: ${escapeHtml(a.error)}</div>`;
+    const pct = a.auto?.score != null ? ` (${Math.round(Math.min(a.auto.score, 1) * 100)}%)` : "";
+    const text = {
+      agrees: "✓ Reanalysis agrees",
+      differs: !a.recorded && a.auto
+        ? `Reanalysis would match ${titleOf(a.auto)}${pct}`
+        : a.auto ? `✗ Reanalysis would match ${titleOf(a.auto)}${pct} instead` : "✗ Reanalysis disagrees",
+      unsure: m.status === "review"
+        ? "? Reanalysis wouldn't pick a match without asking: marked for review"
+        : "? Reanalysis wouldn't pick a match without asking",
+      notfound: a.recorded ? "? Reanalysis didn't find the recorded title among the options" : "? Reanalysis found no confident match"
+    }[a.verdict];
+    const fields = a.updated ? Object.keys(a.updated) : [];
+    const tip = fields.map(k => `${k}: ${a.updated[k].from ?? "(missing)"} → ${a.updated[k].to}`).join("\n");
+    return `<div class="verdict ${a.verdict}">${escapeHtml(text)}</div>`
+      + (fields.length ? `<div class="sub" title="${escapeHtml(tip)}">Updated info.yaml: ${escapeHtml(fields.join(", "))}</div>` : "")
+      + (a.updateError ? `<div class="warn">${escapeHtml(a.updateError)}</div>` : "");
+  }
+
+  function closeReanalyse(choice) {
+    $("reanalyseDialog").close();
+    raResolve?.(choice);
+    raResolve = null;
+  }
+
+  async function reanalyse() {
+    if (reanalysing) {
+      reanalysing.stopped = true;
+      return;
+    }
+    const all = review.movies;
+    const confirmed = all.filter(m => m.status === "confirmed").length;
+    const unmatched = all.filter(m => !m.tmdbId).length;
+    if (!all.length) return setReviewStatus("Nothing to reanalyse: this library is empty.");
+    const strict = !$("nonStrict").checked;
+    $("raLibrary").textContent = reviewLocation.label;
+    $("raRules").textContent = strict ? "strict: only close title and year matches" : "non-strict: looser matches are accepted";
+    $("raCounts").textContent = `All ${all.length} title(s): ${confirmed} confirmed` +
+      (unmatched ? `, ${unmatched} with no match yet (only checked for what the rules would pick)` : "") + ".";
+    const choice = await new Promise(resolve => {
+      raResolve = resolve;
+      $("reanalyseDialog").showModal();
+    });
+    if (!choice) return;
+
+    const queue = [...all];
+    const run = (reanalysing = { stopped: false, done: 0, total: queue.length, keepConfirmed: choice.keepConfirmed });
+    lastKeepConfirmed = choice.keepConfirmed;
+    const dir = review.dir;
+    const kind = reviewLocation.kind;
+    for (const m of queue) reanalysis.delete(m.folder);
+    $("reanalyseBtn").textContent = "Stop";
+    renderReview();
+
+    let lastRender = 0;
+    const worker = async () => {
+      while (queue.length && !run.stopped && review?.dir === dir) {
+        const m = queue.shift();
+        try {
+          const params = new URLSearchParams({
+            dir, folder: m.folder, kind, language: reviewLanguage(), strict: strict ? "1" : "0", keepConfirmed: run.keepConfirmed ? "1" : "0"
+          });
+          const response = await fetch(`/api/review/reanalyse?${params}`);
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+          if (review?.dir === dir) {
+            reanalysis.set(m.folder, data);
+            // Its info.yaml was brought up to date: show the new details (the path check is redone on Refresh).
+            if (data.row) review.movies = review.movies.map(x => (x.folder === m.folder ? { ...x, ...data.row } : x));
+          }
+        } catch (error) {
+          if (review?.dir === dir) reanalysis.set(m.folder, { verdict: "error", error: error.message });
+        }
+        run.done += 1;
+        // Re-rendering 400 rows on every answer is slow: at most a few times a second.
+        if (Date.now() - lastRender > 400 && review?.dir === dir) {
+          lastRender = Date.now();
+          renderReview();
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    reanalysing = null;
+    $("reanalyseBtn").textContent = "Reanalyse";
+    if (review?.dir !== dir) return;
+    if (!run.stopped && review.movies.some(toCheck)) reviewView = "reanalysis";
+    setReviewStatus(run.stopped ? `Reanalysis stopped after ${run.done} of ${run.total}.` : `Reanalysed ${run.done} title(s).`, run.stopped ? "" : "success");
+    renderReview();
+  }
+
+  /** Whether "Mark as mismatch" may change this title: it has a match, and isn't a protected confirmed one. */
+  const canMark = m => m.hasInfo && m.status !== "mismatch" && !(lastKeepConfirmed && m.status === "confirmed");
+
+  function renderReanalysisBar() {
+    const bar = $("reanalysisBar");
+    if (!reanalysis.size && !reanalysing) return bar.classList.add("hidden");
+    const count = v => [...reanalysis.values()].filter(a => a.verdict === v).length;
+    const differs = review.movies.filter(m => reanalysis.get(m.folder)?.verdict === "differs" && canMark(m));
+    const progress = reanalysing ? `Reanalysing ${reanalysing.done} of ${reanalysing.total}… ` : "";
+    bar.innerHTML = `
+      <span class="grow">${progress}<span class="verdict agrees">${count("agrees")} agree</span> ·
+        <span class="verdict differs">${count("differs")} would match something else</span> ·
+        <span class="verdict unsure">${count("unsure")} would need asking</span> ·
+        <span class="verdict notfound">${count("notfound")} recorded title not found</span>
+        ${count("error") ? ` · ${count("error")} failed` : ""}
+        · ${[...reanalysis.values()].filter(a => a.updated).length} info.yaml file(s) updated</span>
+      ${differs.length && !reanalysing ? `<button onclick="markDiffering()" title="Set confidence: mismatch in their info.yaml, so they show under Mismatch">Mark ${differs.length} as mismatch</button>` : ""}
+      ${reanalysing ? "" : `<button onclick="clearReanalysis()" style="background:#374151">Clear</button>`}`;
+    bar.classList.remove("hidden");
+  }
+
+  function clearReanalysis() {
+    reanalysis.clear();
+    if (reviewView === "reanalysis") reviewView = "all";
+    renderReview();
+  }
+
+  /** Mark the titles reanalysis would match differently as mismatch, after asking. */
+  async function markDiffering() {
+    const rows = review.movies.filter(m => reanalysis.get(m.folder)?.verdict === "differs" && canMark(m));
+    if (!rows.length) return;
+    const list = rows.slice(0, 15).map(m => `  ${m.folder}  →  ${titleOf(reanalysis.get(m.folder).auto || { name: "?" })}`);
+    if (rows.length > 15) list.push(`  …and ${rows.length - 15} more`);
+    if (!confirm(`Set "confidence: mismatch" in the info.yaml of these ${rows.length} title(s)?\n\n${list.join("\n")}\n\nNothing is moved or renamed.`)) return;
+    try {
+      const response = await fetch("/api/review/confidence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dir: review.dir, folders: rows.map(m => m.folder), confidence: "mismatch" })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      const updated = new Map(data.rows.map(r => [r.folder, r]));
+      review.movies = review.movies.map(m => (updated.has(m.folder) ? { ...m, ...updated.get(m.folder) } : m));
+      recountReview();
+      setReviewStatus(`Marked ${data.rows.length} as mismatch.` + (data.failed.length ? ` Failed: ${data.failed.join("; ")}` : ""),
+        data.failed.length ? "error" : "success");
+      renderReview();
+    } catch (error) {
+      setReviewStatus(`Could not mark them: ${error.message}`, "error");
+    }
+  }
+
+  function recountReview() {
+    review.total = review.movies.length;
+    review.counts = Object.fromEntries(REVIEW_STATUSES.map(([s]) => [s, review.movies.filter(x => x.status === s).length]));
+    if (review.movies.some(x => x.pathIssues)) review.counts.wrongPath = review.movies.filter(x => x.pathIssues?.length).length;
+  }
+
+  function applyFixResult(m, fix, verb) {
+    rematches.delete(m.folder);
+    // A merge that couldn't name every video leaves the folder where it was.
+    if (!fix.merged || fix.removedFolder) review.movies = review.movies.filter(x => x.folder !== m.folder);
+    if (fix.location === reviewLocation.key) {
+      review.movies = review.movies.filter(x => x.folder !== fix.row.folder); // the copy it replaced, or the one kept
+      review.movies.push(fix.row);
+      review.movies.sort((a, b) => a.folder.localeCompare(b.folder, undefined, { numeric: true, sensitivity: "base" }));
+    }
+    recountReview();
+
+    const where = fix.location && fix.location !== reviewLocation.key
+      ? ` It is now in ${reviewConfig.locations.find(l => l.key === fix.location)?.label || fix.to}.` : "";
+    if (fix.merged) {
+      const added = (fix.seasons || []).map(s => s.season).filter(s => !fix.keptSeasons.includes(s));
+      const parts = [`${verb} ${fix.match.name} (${fix.match.year ?? "?"}).`];
+      if (added.length) parts.push(`Added ${seasonWord(added)} to ${fix.to}.${where}`);
+      if (fix.replacedSeasons.length) parts.push(`The copy of ${seasonWord(fix.replacedSeasons)} that was there before was deleted.`);
+      if (fix.keptSeasons.length) parts.push(`Kept the ${seasonWord(fix.keptSeasons)} that was already there.`);
+      parts.push(fix.removedFolder ? `Deleted ${fix.removedFolder}.` : `${fix.from} was kept: something in it couldn't be moved.`);
+      if (fix.keptAside.length) parts.push(`The old copy is still at ${fix.keptAside.join(", ")}.`);
+      if (fix.skipped.length) parts.push(`Not moved: ${fix.skipped.join("; ")}`);
+      setReviewStatus(parts.join(" "), fix.skipped.length ? "error" : "success");
+      return renderReview();
+    }
+    if (fix.kept === "existing") {
+      setReviewStatus(`Kept ${fix.to}; deleted ${fix.deleted}.`, "success");
+      return renderReview();
+    }
+    const parts = [`${verb} ${fix.match.name} (${fix.match.year ?? "?"}).`];
+    if (fix.replaced) parts.push("The copy that was there before was deleted.");
+    if (fix.moved) parts.push(`Moved to ${fix.to}.${where}`);
+    if (fix.renamed.length) parts.push(`Renamed ${fix.renamed.length} file(s).`);
+    if (fix.skipped.length) parts.push(`Not renamed: ${fix.skipped.join("; ")}`);
+    setReviewStatus(parts.join(" "), fix.skipped.length ? "error" : "success");
+    renderReview();
+  }
+
+  function renderRematch(m, i) {
+    const state = rematches.get(m.folder);
+    const cards = state.candidates.map((c, ci) => {
+      const current = c.id === m.tmdbId && c.kind === (m.kind || "movie");
+      const meta = [
+        c.kind === "tv"
+          ? [c.seasons ? `${c.seasons} season${c.seasons === 1 ? "" : "s"}` : null, c.network].filter(Boolean).join(", ") || null
+          : movieFacts(c),
+        c.released || null,
+        c.language && c.language !== "en" ? c.language.toUpperCase() : null,
+        c.score != null ? `match ${Math.round(Math.min(c.score, 1) * 100)}%` : null,
+        current ? "current match" : null,
+        state.suggested && c.id === state.suggested.id && c.kind === state.suggested.kind ? "reanalysis pick" : null
+      ].filter(Boolean).join(" · ");
+      const tip = [c.aliases?.length ? `Also known as: ${c.aliases.join(", ")}` : null, `TheMovieDB #${c.id}`].filter(Boolean).join("\n");
+      return `
+        <div class="candidate ${current ? "likely" : ""} ${!c.imdb && (c.popularity || 0) <= 1 ? "obscure" : ""}">
+          <button title="${escapeHtml(tip)}" onclick="useMatch(${i}, ${ci})">
+            <span class="title">${escapeHtml(c.name)} (${escapeHtml(c.year ?? "?")})<span class="kind ${c.kind}">${c.kind === "tv" ? "TV" : "Movie"}</span></span>
+            <span class="meta">${escapeHtml(meta)}</span>
+          </button>
+          <span class="links">
+            <a href="https://www.themoviedb.org/${c.kind === "tv" ? "tv" : "movie"}/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">TMDB</a>
+            ${c.imdb ? `<a href="https://www.imdb.com/title/${encodeURIComponent(c.imdb)}/" target="_blank" rel="noopener">IMDb</a>` : ""}
+          </span>
+        </div>`;
+    }).join("");
+    const heading = state.loading
+      ? `<span class="muted">Searching TheMovieDB…</span>`
+      : state.searched
+        ? `Results for “${escapeHtml(state.searched)}”. Click one to save it as the confirmed match.`
+        : state.queries?.length
+          ? `Searched for: ${state.queries.map(q => `“${escapeHtml(q)}”`).join(", ")}. Click one to save it as the confirmed match.`
+          : "";
+    return `<tr class="rematch-row"><td colspan="7">
+      <div class="question">
+        <div class="guess">${heading}</div>
+        ${state.loading ? "" : `<div class="choices">${cards || `<span class="muted">No matches found.</span>`}</div>`}
+        ${state.error ? `<div class="error">${escapeHtml(state.error)}</div>` : ""}
+        <div class="row">
+          <input id="rq-${i}" class="search" placeholder="Search TheMovieDB (title year)" value="${escapeHtml(state.q || "")}"
+            onkeydown="if (event.key === 'Enter') rematchSearch(${i})">
+          <select id="rk-${i}">
+            <option value="movie" ${state.kind === "tv" ? "" : "selected"}>Movies</option>
+            <option value="tv" ${state.kind === "tv" ? "selected" : ""}>TV shows</option>
+          </select>
+          <button onclick="rematchSearch(${i})">Search</button>
+          <button onclick="previewTitle(${i})" title="Check what the file actually is: random screenshots, or play it">▶ Screenshots / video</button>
+        </div>
+      </div>
+    </td></tr>`;
+  }
+
+  for (const th of document.querySelectorAll("#reviewTable th.sortable")) {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      reviewSort = { key, dir: reviewSort.key === key ? -reviewSort.dir : 1 };
+      renderReview();
+    });
+  }
+
+  /* ---------- Backup ---------- */
+
+  const bk = {
+    opened: false,
+    config: null,
+    direction: "to-usb", // to-usb | from-usb
+    drives: [],
+    loadingDrives: true,
+    drive: "",
+    busyDrive: "",
+    folders: [],
+    loadingFolders: true,
+    foldersRequest: 0,
+    selected: new Set(),
+    del: false,
+    mediaUsage: null,
+    history: [],
+    loadingHistory: false,
+    historyError: "",
+    job: null, // { id, status }
+    scan: null,
+    preflight: null,
+    progress: null,
+    stopping: false,
+    source: null
+  };
+
+  const bkRunning = () => bk.job?.status === "running";
+  const bkMedia = () => bk.config?.sourceBase || "media";
+
+  async function bkApi(url, options) {
+    const response = await fetch(`/api/backup${url}`, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+
+  function bkBytes(n) {
+    if (n == null || Number.isNaN(n)) return "—";
+    const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+    let i = 0;
+    let v = n;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
+  }
+
+  function bkDuration(sec) {
+    if (sec == null || !Number.isFinite(sec)) return "—";
+    const s = Math.max(0, Math.round(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h) return `${h}h ${m}m`;
+    if (m) return `${m}m ${s % 60}s`;
+    return `${s}s`;
+  }
+
+  function bkPercent(n) {
+    if (n == null || Number.isNaN(n)) return "—";
+    const v = Math.min(100, Math.max(0, n));
+    return `${v.toFixed(v >= 10 || v === 0 ? 0 : 1)}%`;
+  }
+
+  function bkWhen(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+
+  const bkPlural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const bkBar = (value, cls = "") =>
+    `<div class="bk-bar ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(value || 0)}">` +
+    `<div style="width:${Math.min(100, Math.max(0, value || 0))}%"></div></div>`;
+
+  function bkSetError(message) {
+    $("bkError").hidden = !message;
+    $("bkError").querySelector("span").textContent = message;
+  }
+
+  // First visit to the tab: load drives and pick up a copy that is still running.
+  async function bkOpen() {
+    if (bk.opened) return;
+    bk.opened = true;
+    bkRender();
+    bkApi("/config").then(config => { bk.config = config; bkRender(); }).catch(() => {});
+    await bkLoadDrives();
+    await bkResume();
+  }
+
+  async function bkLoadDrives({ silent = false } = {}) {
+    if (!silent) { bk.loadingDrives = true; bkRender(); }
+    try {
+      const data = await bkApi("/drives");
+      bk.drives = data.drives;
+      // Keep the selection while that drive is still mounted.
+      if (bk.drive && !bk.drives.some(d => d.mounted && d.name === bk.drive)) bkSelectDrive("");
+    } catch (error) {
+      bkSetError(error.message);
+    } finally {
+      bk.loadingDrives = false;
+      bkRender();
+    }
+  }
+
+  async function bkMountAction(index) {
+    const d = bk.drives[index];
+    if (!d || bkRunning() || bk.busyDrive) return;
+    bk.busyDrive = d.mounted ? d.name : d.device;
+    bkSetError("");
+    bkRender();
+    try {
+      const url = d.mounted ? `/drives/${encodeURIComponent(d.name)}/unmount` : `/drives/${encodeURIComponent(d.device)}/mount`;
+      await bkApi(url, { method: "POST" });
+      await bkLoadDrives({ silent: true });
+    } catch (error) {
+      bkSetError(error.message);
+    } finally {
+      bk.busyDrive = "";
+      bkRender();
+    }
+  }
+
+  async function bkLoadFolders() {
+    const request = ++bk.foldersRequest;
+    if (bk.direction === "from-usb" && !bk.drive) {
+      bk.folders = [];
+      bk.mediaUsage = null;
+      bk.selected = new Set();
+      bk.loadingFolders = false;
+      bkRender();
+      return;
+    }
+    bk.loadingFolders = true;
+    bkRender();
+    try {
+      const params = new URLSearchParams({ direction: bk.direction });
+      if (bk.direction === "from-usb") params.set("drive", bk.drive);
+      const data = await bkApi(`/folders?${params}`);
+      if (request !== bk.foldersRequest) return;
+      bk.folders = data.folders;
+      bk.mediaUsage = data.destUsage || null;
+      const names = new Set(bk.folders.map(f => f.name));
+      bk.selected = new Set([...bk.selected].filter(n => names.has(n)));
+    } catch (error) {
+      if (request !== bk.foldersRequest) return;
+      bk.folders = [];
+      bk.mediaUsage = null;
+      bkSetError(error.message);
+    }
+    bk.loadingFolders = false;
+    bkRender();
+  }
+
+  async function bkLoadHistory() {
+    const drive = bk.drive;
+    bk.history = [];
+    bk.historyError = "";
+    bk.loadingHistory = !!drive;
+    bkRender();
+    if (!drive) return;
+    try {
+      const data = await bkApi(`/drives/${encodeURIComponent(drive)}/history`);
+      if (drive === bk.drive) bk.history = data.entries || [];
+    } catch (error) {
+      if (drive === bk.drive) bk.historyError = error.message;
+    }
+    if (drive === bk.drive) bk.loadingHistory = false;
+    bkRender();
+  }
+
+  function bkSelectDrive(name) {
+    if (name === bk.drive) return;
+    bk.drive = name;
+    bkLoadHistory();
+    // Media → USB lists the media folders, which don't depend on the drive.
+    if (bk.direction === "from-usb") bkLoadFolders();
+  }
+
+  function bkSetDirection(direction) {
+    if (bkRunning() || direction === bk.direction) return bkRender();
+    bk.direction = direction;
+    bk.selected = new Set();
+    bkLoadFolders();
+  }
+
+  function bkToggle(index) {
+    const name = bk.folders[index]?.name;
+    if (!name) return;
+    if (bk.selected.has(name)) bk.selected.delete(name);
+    else bk.selected.add(name);
+    bkRender();
+  }
+
+  function bkToggleAll() {
+    bk.selected = bk.selected.size === bk.folders.length ? new Set() : new Set(bk.folders.map(f => f.name));
+    bkRender();
+  }
+
+  function bkSetDel(value) {
+    bk.del = value;
+    bkRender();
+  }
+
+  function bkSelectedSize() {
+    return bk.folders.filter(f => bk.selected.has(f.name)).reduce((sum, f) => sum + (f.size || 0), 0);
+  }
+
+  function bkEnds() {
+    const toUsb = bk.direction === "to-usb";
+    const usb = bk.drive || "—";
+    return { toUsb, source: toUsb ? bkMedia() : usb, dest: toUsb ? usb : bkMedia() };
+  }
+
+  function bkConfirm() {
+    const { source, dest } = bkEnds();
+    const n = bk.selected.size;
+    $("bkConfirmBody").innerHTML =
+      `<p>Copy <strong>${bkPlural(n, "folder")}</strong> (${bkBytes(bkSelectedSize())}) from ` +
+      `<strong>${escapeHtml(source)}</strong> to <strong>${escapeHtml(dest)}</strong>.</p>` +
+      (bk.del
+        ? `<p class="bk-red">⚠ Mirror mode: files on the destination that aren't in the source (inside the copied folders) will be <strong>deleted</strong>.</p>`
+        : `<p class="muted">Files with the same path and size are skipped; anything else is copied or overwritten. Nothing on the destination is deleted.</p>`) +
+      `<ul class="bk-confirm-list">${[...bk.selected].sort().map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul>`;
+    $("bkConfirmGo").textContent = bk.del ? "Copy & delete extras" : "Copy";
+    $("bkConfirmGo").className = bk.del ? "danger" : "";
+    $("bkConfirmDialog").showModal();
+  }
+
+  function bkResetJob(job) {
+    bk.job = job;
+    bk.scan = null;
+    bk.preflight = null;
+    bk.progress = null;
+    bk.stopping = false;
+    $("bkLog").textContent = "";
+  }
+
+  async function bkStart() {
+    $("bkConfirmDialog").close();
+    bkSetError("");
+    try {
+      const { jobId } = await bkApi("/copy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ drive: bk.drive, folders: [...bk.selected], del: bk.del, direction: bk.direction })
+      });
+      bkResetJob({ id: jobId, status: "running" });
+      bkAttach(jobId);
+    } catch (error) {
+      bkSetError(error.message);
+    }
+    bkRender();
+  }
+
+  async function bkStop() {
+    if (!bkRunning() || bk.stopping) return;
+    bk.stopping = true;
+    bkRender();
+    try {
+      await bkApi(`/copy/${bk.job.id}/cancel`, { method: "POST" });
+    } catch (error) {
+      bk.stopping = false;
+      bkSetError(error.message);
+      bkRender();
+    }
+  }
+
+  function bkClearJob() {
+    bkResetJob(null);
+    bkRender();
+  }
+
+  function bkAttach(jobId) {
+    bk.source?.close();
+    const source = new EventSource(`/api/backup/copy/${jobId}/stream`);
+    bk.source = source;
+    const on = (event, handler) => source.addEventListener(event, e => handler(JSON.parse(e.data)));
+    on("scan", data => { bk.scan = data; bkRenderProgress(); });
+    on("preflight", data => { bk.preflight = data; bkRenderProgress(); });
+    on("progress", data => { bk.progress = data; bkRenderProgress(); });
+    on("line", bkAppendLog);
+    on("done", ({ status }) => {
+      source.close();
+      if (bk.job) bk.job.status = status;
+      bkRender();
+      bkLoadDrives({ silent: true });
+      bkLoadFolders();
+      bkLoadHistory();
+    });
+  }
+
+  async function bkResume() {
+    try {
+      const active = (await bkApi("/copy")).jobs?.[0];
+      if (active) {
+        bk.direction = active.direction === "from-usb" ? "from-usb" : "to-usb";
+        bk.drive = active.drive;
+        bk.selected = new Set(active.folders);
+        bk.del = !!active.del;
+        bkResetJob({ id: active.id, status: active.status });
+        bkAttach(active.id);
+        bkLoadHistory();
+      }
+    } catch {
+      // nothing to resume
+    }
+    await bkLoadFolders();
+  }
+
+  function bkAppendLog({ type, text }) {
+    const log = $("bkLog");
+    const line = document.createElement("div");
+    line.className = type;
+    line.textContent = text;
+    log.append(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function bkRender() {
+    const running = bkRunning();
+    const { toUsb, source, dest } = bkEnds();
+    const cfg = bk.config;
+
+    $("bkSub").innerHTML = cfg
+      ? toUsb
+        ? `<code>${escapeHtml(cfg.sourceBase)}</code> → USB drives under <code>${escapeHtml(cfg.mountBase)}</code>`
+        : `USB drives under <code>${escapeHtml(cfg.mountBase)}</code> → <code>${escapeHtml(cfg.sourceBase)}</code>`
+      : "";
+    $("bkFoot").innerHTML = toUsb
+      ? `Source is only ever read: the copy never modifies <code>${escapeHtml(bkMedia())}</code>.`
+      : `USB is only ever read: the copy writes to <code>${escapeHtml(bkMedia())}</code>.`;
+
+    // Direction
+    for (const [id, dir] of [["bkDirTo", "to-usb"], ["bkDirFrom", "from-usb"]]) {
+      const input = $(id).querySelector("input");
+      input.checked = bk.direction === dir;
+      input.disabled = running;
+      $(id).classList.toggle("sel", bk.direction === dir);
+    }
+    $("bkDirTo").querySelector("strong").textContent = `${bkMedia()} → USB drive`;
+    $("bkDirFrom").querySelector("strong").textContent = `USB drive → ${bkMedia()}`;
+
+    // History
+    $("bkLayout").classList.toggle("two", !!bk.drive);
+    $("bkHistory").hidden = !bk.drive;
+    if (bk.drive) {
+      let body;
+      if (bk.loadingHistory) body = `<p class="muted">Reading log…</p>`;
+      else if (bk.historyError) body = `<p class="muted">${escapeHtml(bk.historyError)}</p>`;
+      else if (!bk.history.length) body = `<p class="muted">No backups on this drive yet.</p>`;
+      else body = `<ul>${bk.history.map(e => `<li>
+          <div class="row"><span class="folder">${escapeHtml(e.folder)}</span>
+            <span class="muted">${escapeHtml(e.folder_size_str || bkBytes(e.folder_size))}</span></div>
+          <div class="meta"><span>${escapeHtml(bkWhen(e.timestamp))}</span>
+            <span>${bkPlural(e.files_after ?? 0, "file")}${e.files_copied != null ? ` · ${e.files_copied} copied last run` : ""}</span></div>
+        </li>`).join("")}</ul>`;
+      $("bkHistory").innerHTML = `
+        <div class="bk-head"><h2>Backup history</h2>
+          <button class="bk-ghost" onclick="bkLoadHistory()" ${running || bk.loadingHistory ? "disabled" : ""}>↻ Refresh</button></div>
+        <p class="muted" style="margin-top:0;font-size:13px">Last backup of each folder on <code>${escapeHtml(bk.drive)}</code></p>
+        ${body}`;
+    }
+
+    // Drives
+    $("bkDriveRole").textContent = toUsb ? "(destination)" : "(source)";
+    $("bkDrivesRefresh").disabled = running;
+    if (bk.loadingDrives) $("bkDrives").innerHTML = `<p class="muted">Scanning…</p>`;
+    else if (!bk.drives.length) $("bkDrives").innerHTML = `<p class="muted">No USB drives found. Plug one in, or refresh.</p>`;
+    else $("bkDrives").innerHTML = `<ul class="bk-list">${bk.drives.map((d, i) => {
+      const busy = bk.busyDrive && (bk.busyDrive === d.name || bk.busyDrive === d.device);
+      const sel = d.mounted && bk.drive === d.name;
+      const size = d.mounted
+        ? (d.usage ? `${bkBytes(d.usage.avail)} free of ${bkBytes(d.usage.size)}` : "")
+        : `${d.size ? `${bkBytes(d.size)} · ` : ""}Unmounted`;
+      return `<li>
+        <label class="${sel ? "sel" : ""} ${d.mounted ? "" : "unmounted"}">
+          <input type="radio" name="bkDrive" ${sel ? "checked" : ""} ${running || !d.mounted ? "disabled" : ""}
+            onchange="bkSelectDrive(bk.drives[${i}].name); bkRender()">
+          <span class="name">${escapeHtml(d.name)}</span><span class="size">${size}</span>
+        </label>
+        <button class="bk-ghost" onclick="bkMountAction(${i})" ${running || bk.busyDrive ? "disabled" : ""}>
+          ${d.mounted ? (busy ? "Unmounting…" : "Unmount") : (busy ? "Mounting…" : "Mount")}</button>
+      </li>`;
+    }).join("")}</ul>`;
+
+    // Folders
+    const needDrive = !toUsb && !bk.drive;
+    $("bkFoldersRefresh").disabled = running || needDrive;
+    $("bkToggleAll").hidden = !bk.folders.length;
+    $("bkToggleAll").disabled = running;
+    $("bkToggleAll").textContent = bk.selected.size === bk.folders.length ? "Clear all" : "Select all";
+    if (needDrive) $("bkFolders").innerHTML = `<p class="muted">Select a USB drive to list its folders.</p>`;
+    else if (bk.loadingFolders) $("bkFolders").innerHTML = `<p class="muted">Reading source…</p>`;
+    else if (!bk.folders.length) $("bkFolders").innerHTML = `<p class="muted">No folders in source.</p>`;
+    else $("bkFolders").innerHTML = `<ul class="bk-list">${bk.folders.map((f, i) => {
+      const sel = bk.selected.has(f.name);
+      return `<li><label class="${sel ? "sel" : ""}">
+        <input type="checkbox" ${sel ? "checked" : ""} ${running ? "disabled" : ""} onchange="bkToggle(${i})">
+        <span class="name">${escapeHtml(f.name)}</span><span class="size">${bkBytes(f.size)}</span></label></li>`;
+    }).join("")}</ul>`;
+
+    // Options
+    $("bkDel").checked = bk.del;
+    $("bkDel").disabled = running;
+    $("bkDelOpt").classList.toggle("sel", bk.del);
+    $("bkDelNote").textContent =
+      `Makes each copied folder a mirror of the source: files on ${toUsb ? "the USB drive" : bkMedia()} that aren't in the source are removed. ` +
+      "Off = copy missing or different-size files, never delete extras.";
+
+    // Summary
+    const total = bkSelectedSize();
+    const drive = bk.drives.find(d => d.name === bk.drive);
+    const destUsage = toUsb ? drive?.usage : bk.mediaUsage;
+    const row = (label, value, cls = "") => `<div class="bk-sumrow"><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
+    const canCopy = bk.drive && bk.selected.size > 0 && !running;
+    $("bkSummary").innerHTML =
+      row("Direction", escapeHtml(toUsb ? `${bkMedia()} → USB` : `USB → ${bkMedia()}`)) +
+      row("Source", escapeHtml(source)) +
+      row("Destination", escapeHtml(dest)) +
+      row("Selected", `${bkPlural(bk.selected.size, "folder")} · ${bkBytes(total)}`) +
+      row("Mode", bk.del ? "Mirror (delete extras)" : "Copy if missing or size differs", bk.del ? "bk-red" : "") +
+      (destUsage && total > destUsage.avail
+        ? `<div class="bk-banner warn"><span>Selection (${bkBytes(total)}) is larger than free space (${bkBytes(destUsage.avail)}).
+            This is an upper bound (files already on the destination won't be recopied), but it may not fit.</span></div>`
+        : "") +
+      (running
+        ? `<button class="bk-go bk-stop" onclick="bkStop()" ${bk.stopping ? "disabled" : ""}>${bk.stopping ? "Stopping…" : "Stop"}</button>`
+        : `<button class="bk-go" onclick="bkConfirm()" ${canCopy ? "" : "disabled"}>Copy</button>`);
+
+    bkRenderProgress();
+  }
+
+  function bkFolderBars() {
+    if (bk.progress?.folders?.length) return bk.progress.folders;
+    const blank = f => ({ ...f, bytesCopied: 0, filesDone: 0, percent: 0 });
+    if (bk.scan?.folders?.length) return bk.scan.folders.map(blank);
+    if (bk.preflight?.folders?.length) return bk.preflight.folders.map(f => ({ ...blank(f), status: "pending" }));
+    if (bk.job) return [...bk.selected].sort().map(name => blank({ name, bytesToCopy: null, filesToCopy: null, status: "pending" }));
+    return [];
+  }
+
+  function bkRenderProgress() {
+    const { job, scan, progress, preflight, stopping } = bk;
+    const running = bkRunning();
+    $("bkProgress").hidden = !job && !$("bkLog").childElementCount;
+    if ($("bkProgress").hidden) return;
+
+    $("bkStopSmall").hidden = !running;
+    $("bkStopSmall").disabled = stopping;
+    $("bkStopSmall").textContent = stopping ? "Stopping…" : "Stop";
+    $("bkClear").hidden = !job || running;
+    const state = stopping && running ? "cancelled" : job?.status || "";
+    const label = { running: "running", done: "done ✓", cancelled: "cancelled", error: "error ✗" };
+    $("bkState").className = `bk-state ${state}`;
+    $("bkState").textContent = stopping && running ? "stopping" : label[job?.status] || "";
+
+    let totalMeta;
+    if (progress) {
+      totalMeta = `<span>${bkBytes(progress.bytesCopied ?? 0)} / ${bkBytes(progress.bytesToCopy)}</span>
+        <span>${progress.filesDone}/${progress.filesToCopy} files</span>
+        <span>${progress.speedBps > 0 ? `${bkBytes(progress.speedBps)}/s` : "—"}</span>
+        <span>ETA ${bkDuration(progress.etaSec)}</span>`;
+    } else if (scan) {
+      totalMeta = `<span>${bkBytes(scan.bytesToCopy)} to copy so far</span>
+        <span>${bkPlural(scan.filesToCopy, "file")} · ${scan.filesToSkip} skipped</span>
+        <span>${scan.scanned}/${scan.total} folders scanned</span>`;
+    } else {
+      totalMeta = `<span>Scanning…</span>`;
+    }
+    const totalValue = progress?.percent ?? (scan?.total ? (scan.scanned / scan.total) * 100 : 0);
+
+    const folders = bkFolderBars().map(f => {
+      const active = progress?.folder === f.name || (!progress && scan?.current === f.name);
+      const pct = progress ? bkPercent(f.percent ?? 0) : f.status === "scanned" ? "scanned" : f.status === "scanning" ? "…" : "—";
+      let meta;
+      if (f.status === "scanning" || f.status === "pending") {
+        meta = `<span>${f.status === "scanning" ? "Comparing path and size…" : "Waiting to scan"}</span>`;
+      } else {
+        let tail = "";
+        if (active && progress?.file) tail = `<span class="file">${escapeHtml(progress.file)}</span>`;
+        else if (f.status === "done") tail = "<span>done</span>";
+        else if (f.status === "running") tail = "<span>copying</span>";
+        else if (f.status === "scanned") tail = `<span>${bk.del && f.filesToDelete ? `${f.filesToDelete} to delete` : "ready"}</span>`;
+        meta = `<span>${bkBytes(f.bytesCopied ?? 0)} / ${bkBytes(f.bytesToCopy)}</span>
+          <span>${progress ? `${f.filesDone ?? 0}/${f.filesToCopy ?? 0} files` : `${f.filesToCopy ?? 0} to copy · ${f.filesToSkip ?? 0} skipped`}</span>${tail}`;
+      }
+      return `<li class="${f.status || ""} ${active ? "active" : ""}">
+        <div class="bk-xrow"><span class="name">${escapeHtml(f.name)}</span><span class="pct">${pct}</span></div>
+        ${bkBar(f.percent ?? 0, "sm")}<div class="bk-meta">${meta}</div></li>`;
+    });
+
+    $("bkXfer").innerHTML = `
+      <div class="bk-total">
+        <div class="bk-xrow"><span class="name">Total</span>
+          <strong>${progress ? bkPercent(progress.percent ?? 0) : scan ? `${scan.scanned}/${scan.total}` : "—"}</strong></div>
+        ${bkBar(totalValue)}<div class="bk-meta">${totalMeta}</div>
+      </div>
+      ${folders.length ? `<ul class="bk-folders">${folders.join("")}</ul>` : ""}
+      ${running && !progress ? `<p class="muted" style="font-size:13px">${scan?.current ? `Scanning ${escapeHtml(scan.current)}…` : "Comparing path and size…"}</p>` : ""}
+      ${preflight?.fits === false
+        ? `<div class="bk-banner warn" style="margin-bottom:10px"><span>Preflight needs ${bkBytes(preflight.bytesToCopy)} but the destination has ${bkBytes(preflight.avail)} free.</span></div>`
+        : ""}`;
+  }
+
+  /* ---------- Misc ---------- */
+
+  function setStatus(message, state = "") {
+    $("status").textContent = message;
+    $("statusBar").className = "status" + (state ? " " + state : "");
+  }
+
+  function escapeHtml(value) {
+    return String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  $("savedConfigs").addEventListener("change", event => {
+    loadConfig(event.target.value);
+  });
+  $("input").addEventListener("change", loadDecisions);
+  $("database").addEventListener("change", loadDecisions);
+
+  $("reanalyseDialog").addEventListener("close", () => {
+    raResolve?.(null);
+    raResolve = null;
+  });
+  // Escape closes the dialog without a choice: the same as Cancel.
+  $("clashDialog").addEventListener("close", () => {
+    clashResolve?.(null);
+    clashResolve = null;
+  });
+  window.addEventListener("hashchange", () => showPage(decodeURIComponent(location.hash.slice(1)), { push: false }));
+
+  refreshConfigs();
+  loadPlan();
+  showPage(decodeURIComponent(location.hash.slice(1)) || "rename", { push: false });
+</script>
+</body>
+</html>

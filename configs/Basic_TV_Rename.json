@@ -1,0 +1,12 @@
+{
+  "input": "/mnt/MEDIA/TV",
+  "output": "/mnt/MEDIA/TV",
+  "kidsOutput": "/mnt/MEDIA/KidsTV",
+  "format": "{ny}/Season {s00}/{ny} - {s00e00} - {t}.{ext}",
+  "database": "TheMovieDB::TV",
+  "language": "English",
+  "action": "move",
+  "recursive": true,
+  "nonStrict": true,
+  "conflict": "auto"
+}

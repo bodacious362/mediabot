@@ -1,0 +1,12 @@
+{
+  "input": "/mnt/MEDIA/Movies",
+  "output": "/mnt/MEDIA/Movies",
+  "kidsOutput": "/mnt/MEDIA/KidsMovies",
+  "format": "{n} {y}/{n} {y}.{ext}",
+  "database": "TheMovieDB",
+  "language": "English",
+  "action": "move",
+  "recursive": true,
+  "nonStrict": true,
+  "conflict": "skip"
+}

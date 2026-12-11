@@ -20,13 +20,13 @@ let timer = null;
 function start() {
   child = spawn(process.execPath, ["--env-file-if-exists=.env", "server.js", "--dev"], { cwd: root, stdio: "inherit" });
   child.on("exit", (code, signal) => {
+    child = null; // before start(), which sets the new one
     if (restarting) {
       restarting = false;
       start();
     } else if (signal !== "SIGTERM") {
       console.log(`[dev] server exited (${code ?? signal}); waiting for changes…`);
     }
-    child = null;
   });
 }
 

@@ -18,7 +18,8 @@ import {
   isManualKids, kidFriendlyValue, kidsOf, parseKidFriendly
 } from "./lib/kids.js";
 import { conflictingTitle, episodeCode, guessShowFolder, parseEpisode, seasonOfFolderName, showNamesForFiles } from "./lib/tv.js";
-import { infoYamlChanges, readInfoYaml, reviewFolder, reviewLibrary, updateInfoYaml, yamlList } from "./lib/review.js";
+import { infoYamlChanges, readInfoYaml, reviewFolder, reviewLibrary, updateInfoYaml } from "./lib/review.js";
+import { infoDate } from "./lib/info-yaml.js";
 import { findSubtitles, isSubtitle, matchPercent, ownsFolder, planInfo, subtitleTags } from "./lib/sidecars.js";
 import { applyFix, folderClash, libraryRelative, mergeInto, mergeLeftovers, moveFolder } from "./lib/relocate.js";
 import { createBackupRouter } from "./lib/backup.js";
@@ -1211,8 +1212,8 @@ app.get("/api/review/rematch", async (req, res) => {
     const roots = [dir];
 
     const movieNames = [];
-    if (info?.original_filename) movieNames.push(baseName(info.original_filename));
-    if (info?.original_path?.includes("/")) movieNames.push(info.original_path.split("/")[0]);
+    if (info?.original_file?.name) movieNames.push(baseName(info.original_file.name));
+    if (info?.original_file?.folder) movieNames.push(info.original_file.folder);
     movieNames.push(path.basename(folderPath));
     if (videos[0]) movieNames.push(baseName(videos[0]));
     const showNames = videos.length ? showNamesForFiles(videos, roots) : [];
@@ -1435,8 +1436,8 @@ app.get("/api/review/reanalyse", async (req, res) => {
       sized.sort((a, b) => b.size - a.size);
       lead = sized[0]?.v || path.join(folderPath, `${folder}.mkv`);
       names = [];
-      if (info?.original_filename) names.push(baseName(info.original_filename));
-      if (info?.original_path?.includes("/")) names.push(info.original_path.split("/")[0]);
+      if (info?.original_file?.name) names.push(baseName(info.original_file.name));
+      if (info?.original_file?.folder) names.push(info.original_file.folder);
       names.push(folder);
       if (sized[0]) names.push(baseName(sized[0].v));
     } else {
@@ -1451,13 +1452,13 @@ app.get("/api/review/reanalyse", async (req, res) => {
     ]);
     const candidates = result.candidates.slice(0, 8).map(c => ({ ...c, kind }));
     // The original release name carries the year the first match was made with.
-    const yearSource = info?.original_filename ? path.join(folderPath, info.original_filename) : lead;
+    const yearSource = info?.original_file?.name ? path.join(folderPath, info.original_file.name) : lead;
     const auto = autoChoice(yearSource, candidates, file, { strict });
 
-    const recordedId = Number(info?.the_movie_db_id) || null;
+    const recordedId = Number(info?.the_movie_db?.id) || null;
     const recordedKind = info?.type === "tv" ? "tv" : "movie";
 
-    // With a the_movie_db_id, fill in missing or outdated details from TheMovieDB (the match itself stays).
+    // With a the_movie_db.id, fill in missing or outdated details from TheMovieDB (the match itself stays).
     let updated = null;
     let updateError;
     if (recordedId) {
@@ -1470,9 +1471,11 @@ app.get("/api/review/reanalyse", async (req, res) => {
           kidFriendly: parseKidFriendly(info?.kid_friendly)
         });
         if (recordedKind === "movie" && videos.length) Object.assign(values, await fileFields(folderPath, lead, file));
-        const changes = await infoYamlChanges(folderPath, values, { bare: INFO_BARE });
+        // Matched before matched_on was recorded: dated from now on.
+        if (!info?.matched_on) values.matched_on = infoDate();
+        const changes = await infoYamlChanges(folderPath, values);
         if (Object.keys(changes).length) {
-          await updateInfoYaml(folderPath, Object.fromEntries(Object.keys(changes).map(k => [k, values[k]])), { bare: INFO_BARE });
+          await updateInfoYaml(folderPath, values);
           updated = changes;
         }
       } catch (error) {
@@ -1490,7 +1493,7 @@ app.get("/api/review/reanalyse", async (req, res) => {
     // Mismatch titles keep theirs (already flagged); confirmed ones too unless keepConfirmed is off.
     const confidence = String(info?.confidence || "").trim().toLowerCase();
     if (verdict === "unsure" && (confidence === "auto" || (confidence === "confirmed" && !keepConfirmed))) {
-      await updateInfoYaml(folderPath, { confidence: "review" }, { bare: ["confidence"] });
+      await updateInfoYaml(folderPath, { confidence: "review" });
       updated = { ...(updated || {}), confidence: { from: confidence, to: "review" } };
     }
 
@@ -1526,7 +1529,7 @@ app.post("/api/review/confidence", async (req, res) => {
       try {
         const { dir, folderPath } = await reviewTarget({ dir: req.body.dir, folder });
         if (!(await readInfoYaml(folderPath))) throw new Error("no info.yaml");
-        await updateInfoYaml(folderPath, { confidence }, { bare: ["confidence"] });
+        await updateInfoYaml(folderPath, { confidence });
         rows.push(await reviewFolder(dir, folder));
       } catch (error) {
         failed.push(`${folder}: ${error.message}`);
@@ -1656,40 +1659,42 @@ function checkPath(row, location, settings) {
 
 /* ---------- Review: the details info.yaml keeps ---------- */
 
-// Keys written without quotes: words, true/false and the flow lists made by yamlList.
-const INFO_BARE = [
-  "confidence", "type", "kid_friendly", "genres", "ratings", "directors", "created_by", "cast", "original_language",
-  "file_audio_languages", "file_subtitle_languages", "file_resolution", "file_video_codec", "file_audio_codec"
-];
+const orNull = value => (value == null || value === "" ? null : value);
 
 /**
  * Everything info.yaml records about a match, from TheMovieDB's details. `rating`
  * is the first US rating, `ratings` all of them; kid_friendly applies the kids
  * rating settings to all of them (the same rule that picks the kids library).
+ * name and year are at the top (the title as the library knows it) and in
+ * the_movie_db (what TheMovieDB says).
  */
 function infoFields(match, kind, settings, { hadType = false, kidFriendly = null } = {}) {
   const tv = kind === "tv";
   const values = {
     name: match.name,
-    year: match.year ?? "",
-    rating: match.certification || "",
-    ratings: yamlList(match.certifications || []),
-    genres: yamlList(match.genres || []),
-    imdb_id: match.imdb || "",
+    year: match.year ?? null,
+    rating: orNull(match.certification),
+    ratings: match.certifications || [],
+    genres: match.genres || [],
+    imdb_id: orNull(match.imdb),
     // Set by hand: kept. Otherwise worked out from the ratings with the library settings.
     kid_friendly: isManualKids(kidFriendly)
       ? kidFriendly
       : kidFriendlyValue(tv ? isKidsShow(match, settings.kidsTvRatings) : isKidsMovie(match, settings.kidsMovieRatings)),
-    runtime: match.runtime ?? "",
-    release_date: match.released || "",
-    original_title: match.originalTitle || "",
-    original_language: match.language || "",
-    ...(tv ? {} : { collection: match.collection || "" }),
-    [tv ? "created_by" : "directors"]: yamlList(match.directors || []),
-    cast: yamlList(match.cast || []),
-    ...(tv ? { tvdb_id: match.tvdb ?? "" } : {}),
-    overview: match.overview || "",
-    the_movie_db_id: match.id
+    the_movie_db: {
+      id: match.id,
+      name: match.name,
+      year: match.year ?? null,
+      runtime: match.runtime ?? null,
+      release_date: orNull(match.released),
+      original_title: orNull(match.originalTitle),
+      original_language: orNull(match.language),
+      ...(tv ? {} : { collection: orNull(match.collection) }),
+      [tv ? "created_by" : "directors"]: match.directors || [],
+      cast: match.cast || [],
+      ...(tv ? { tvdb_id: match.tvdb ?? null } : {}),
+      overview: orNull(match.overview)
+    }
   };
   // Only TV matches are marked; a movie match clears an earlier "type: tv".
   if (tv || hadType) values.type = kind;
@@ -1715,7 +1720,7 @@ async function externalSubtitleLanguages(folderPath) {
 
 /**
  * What the main video file itself is, read with ffprobe: `probe` is fileInfo()'s
- * result. Written as file_* keys, so a wrong match shows up as a runtime that
+ * result. Written in the file section, so a wrong match shows up as a runtime that
  * doesn't fit, and copies can be compared by quality.
  */
 async function fileFields(folderPath, videoPath, probe) {
@@ -1723,16 +1728,18 @@ async function fileFields(folderPath, videoPath, probe) {
   const size = (await fs.stat(videoPath).catch(() => null))?.size;
   const subtitles = [...new Set([...(probe.subtitleLanguages || []), ...(await externalSubtitleLanguages(folderPath))])];
   return {
-    file_name: path.relative(folderPath, videoPath),
-    file_size: size ?? "",
-    file_runtime: probe.minutes ?? "",
-    file_resolution: qualityLabel(probe) || "unknown",
-    file_dimensions: probe.width && probe.height ? `${probe.width}x${probe.height}` : "",
-    file_video_codec: probe.vcodec || "unknown",
-    file_audio_codec: probe.acodec || "unknown",
-    file_audio_channels: probe.channels ?? "",
-    file_audio_languages: yamlList(probe.audioLanguages || []),
-    file_subtitle_languages: yamlList(subtitles)
+    file: {
+      name: path.relative(folderPath, videoPath),
+      size: size ?? null,
+      runtime: probe.minutes ?? null,
+      resolution: qualityLabel(probe) || "unknown",
+      dimensions: probe.width && probe.height ? `${probe.width}x${probe.height}` : null,
+      video_codec: probe.vcodec || "unknown",
+      audio_codec: probe.acodec || "unknown",
+      audio_channels: probe.channels ?? null,
+      audio_languages: probe.audioLanguages || [],
+      subtitle_languages: subtitles
+    }
   };
 }
 
@@ -1773,7 +1780,7 @@ function kidsTarget(row, location, kids, settings) {
  * Throws when the move can't be made; the new value is written either way.
  */
 async function applyKids(row, value, move) {
-  if (row.kidFriendlyRaw !== value) await updateInfoYaml(row.path, { kid_friendly: value }, { bare: INFO_BARE });
+  if (row.kidFriendlyRaw !== value) await updateInfoYaml(row.path, { kid_friendly: value });
   if (!move) return;
   if (await fs.lstat(move.path).catch(() => null)) throw new Error(`${move.path} already exists, so it was left where it is`);
   await moveFolder(row.path, move.path);
@@ -1790,7 +1797,7 @@ async function fillKidFriendly(rows, settings) {
     const value = row.kidFriendly ?? kidFriendlyValue(kidsRated(row, settings));
     if (row.kidFriendlyRaw === value) continue;
     try {
-      await updateInfoYaml(row.path, { kid_friendly: value }, { bare: INFO_BARE });
+      await updateInfoYaml(row.path, { kid_friendly: value });
       Object.assign(row, { kidFriendly: value, kidFriendlyRaw: value });
     } catch (error) {
       console.warn(`[review] could not write kid_friendly to ${row.path}: ${error.message}`);
@@ -1851,7 +1858,7 @@ async function describeCopy(folderPath) {
     info: info && {
       name: info.name || null,
       year: info.year || null,
-      tmdbId: Number(info.the_movie_db_id) || null,
+      tmdbId: Number(info.the_movie_db?.id) || null,
       confidence: info.confidence || null
     }
   };
@@ -2019,7 +2026,7 @@ app.post("/api/review/match", async (req, res) => {
     const kidsChoice = ["yes", "no", "auto"].includes(req.body.kids) ? req.body.kids : null;
     const handKids = kidsChoice
       ? (kidsChoice === "auto" ? null : kidFriendlyValue(kidsChoice === "yes", true))
-      : Number(current?.the_movie_db_id) === id && isManualKids(parseKidFriendly(current?.kid_friendly))
+      : Number(current?.the_movie_db?.id) === id && isManualKids(parseKidFriendly(current?.kid_friendly))
         ? parseKidFriendly(current.kid_friendly) : null;
     const kidsAuto = kind === "tv" ? isKidsShow(match, getReviewSettings().kidsTvRatings) : isKidsMovie(match, getReviewSettings().kidsMovieRatings);
     const plan = await planFix({ folderPath, kind, match, language, signal: controller.signal, season, kidFriendly: handKids });
@@ -2103,14 +2110,14 @@ app.post("/api/review/match", async (req, res) => {
 
       // The show's info.yaml gets the match, unless it is for another title.
       const there = await readInfoYaml(plan.to).catch(() => null);
-      const thereId = Number(there?.the_movie_db_id) || null;
+      const thereId = Number(there?.the_movie_db?.id) || null;
       if (!thereId || thereId === match.id) {
         const thereKids = thereId === match.id && isManualKids(parseKidFriendly(there?.kid_friendly)) ? parseKidFriendly(there.kid_friendly) : null;
         const values = infoFields(match, kind, settings, { hadType: Boolean(there?.type), kidFriendly: kidsChoice ? handKids : thereKids ?? handKids });
         // A confirmed show stays confirmed; "Fix path" keeps whatever it was.
         const keep = Boolean(there?.confidence) && thereId === match.id && (Boolean(req.body.keepConfidence) || there.confidence === "confirmed");
         values.confidence = keep ? there.confidence : "confirmed";
-        await updateInfoYaml(plan.to, values, { bare: INFO_BARE, removeLines: keep ? null : /^#\s*REVIEW:/i });
+        await updateInfoYaml(plan.to, values, { removeComments: keep ? null : /^#\s*REVIEW:/i });
       }
       const location = REVIEW_LOCATIONS.find(l => settings[l.dirKey] && path.resolve(settings[l.dirKey]) === plan.root);
       const row = await reviewFolder(plan.root, plan.folder);
@@ -2137,12 +2144,12 @@ app.post("/api/review/match", async (req, res) => {
         await fs.rm(plan.from, { recursive: true });
         console.log(`[review] deleted ${plan.from} (kept ${plan.to})`);
         const there = await readInfoYaml(plan.to).catch(() => null);
-        const thereId = Number(there?.the_movie_db_id) || null;
+        const thereId = Number(there?.the_movie_db?.id) || null;
         if (!thereId || thereId === match.id) {
           const thereKids = thereId === match.id && isManualKids(parseKidFriendly(there?.kid_friendly)) ? parseKidFriendly(there.kid_friendly) : null;
           const values = infoFields(match, kind, settings, { hadType: Boolean(there?.type), kidFriendly: kidsChoice ? handKids : thereKids ?? handKids });
           values.confidence = "confirmed";
-          await updateInfoYaml(plan.to, values, { bare: INFO_BARE, removeLines: /^#\s*REVIEW:/i });
+          await updateInfoYaml(plan.to, values, { removeComments: /^#\s*REVIEW:/i });
         }
         const location = locationOf(plan.root);
         const row = await reviewFolder(plan.root, plan.folder);
@@ -2180,13 +2187,13 @@ app.post("/api/review/match", async (req, res) => {
       if (main) Object.assign(values, await fileFields(plan.to, main, await fileInfo(main)));
     }
     // "Fix path" moves a title for the match it already has: its confidence stays as it was.
-    const keep = Boolean(req.body.keepConfidence) && Boolean(info?.confidence) && Number(info.the_movie_db_id) === match.id;
+    const keep = Boolean(req.body.keepConfidence) && Boolean(info?.confidence) && Number(info.the_movie_db?.id) === match.id;
     values.confidence = keep ? info.confidence : "confirmed";
     // The "match NN%" shown for the picked film (searches by hand may have none).
     const percent = keep ? null : matchPercent(req.body.score);
     if (percent != null) values.auto_match_confidence = percent;
     // A "# REVIEW: probably the wrong match" note no longer applies once a match is confirmed.
-    await updateInfoYaml(plan.to, values, { bare: INFO_BARE, removeLines: keep ? null : /^#\s*REVIEW:/i });
+    await updateInfoYaml(plan.to, values, { removeComments: keep ? null : /^#\s*REVIEW:/i });
 
     const location = REVIEW_LOCATIONS.find(l => getReviewSettings()[l.dirKey] === plan.root);
     res.json({

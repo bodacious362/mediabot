@@ -137,6 +137,7 @@
     h2 { margin-top: 0; display: flex; align-items: baseline; gap: 10px; }
     h2 small { font-weight: 400; font-size: 14px; color: #9ca3af; }
     .hidden { display: none !important; }
+    [hidden] { display: none !important; } /* otherwise any display rule wins over the hidden attribute */
     .muted { color: #9ca3af; }
 
     .progress {
@@ -826,7 +827,7 @@
     <p>Every title is looked up on TheMovieDB again with the current matching rules
       (<span id="raRules"></span>, set on the Rename tab), and compared with the match in its info.yaml.
       Matches are never changed: titles the rules disagree with are listed for you to check. For every title with a
-      <code>the_movie_db_id</code>, missing or outdated details in its info.yaml (title, year, ratings, genres, IMDb id,
+      <code>the_movie_db.id</code>, missing or outdated details in its info.yaml (title, year, ratings, genres, IMDb id,
       kid friendly) are filled in from TheMovieDB.</p>
     <p id="raCounts"></p>
     <label class="check"><input id="raKeepConfirmed" type="checkbox" checked>
@@ -2057,7 +2058,7 @@
     return QUALITY_TIERS.find(([, , min]) => h >= min)[0];
   }
   const qualityTitle = (tier, r) => tier === "unknown"
-    ? "Resolution unknown: info.yaml has no file_resolution yet"
+    ? "Resolution unknown: info.yaml has no file.resolution yet"
     : `${QUALITY_LABEL[tier].replace(/ \(.*/, "")} quality: the video is ${r}`
       + (tier === "low" || tier === "verylow" ? ". Worth replacing with a better copy" : "");
   function qualityBadge(m) {

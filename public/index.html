@@ -1934,6 +1934,8 @@
       if (v == null || v === "" || (Array.isArray(v) && !v.length)) return '<span class="muted">—</span>';
       if (typeof v === "boolean") return v ? "Yes" : "No";
       if (Array.isArray(v)) return escapeHtml(v.join(", "));
+      // A language of subtitles: "Status: complete · Source: origin · Sync status: not checked".
+      if (isMap(v)) return Object.entries(v).map(([k, x]) => escapeHtml(`${infoLabel(k)}: ${String(x ?? "—").replaceAll("_", " ")}`)).join(" · ");
       if (key === "runtime") return `${escapeHtml(v)} min`;
       if (section === "file" && key === "size" && typeof v === "number") return formatBytes(v);
       const link = section === "the_movie_db" && key === "id" ? `https://www.themoviedb.org/${m.kind === "tv" ? "tv" : "movie"}/${encodeURIComponent(v)}`
@@ -1941,7 +1943,7 @@
       return link ? `<a href="${link}" target="_blank" rel="noopener">${escapeHtml(v)}</a>` : escapeHtml(v);
     };
     const list = (section, map) => `<dl>${Object.entries(map)
-      .map(([k, v]) => `<dt>${escapeHtml(infoLabel(k))}</dt><dd>${value(section, k, v)}</dd>`).join("")}</dl>`;
+      .map(([k, v]) => `<dt>${escapeHtml(section === "subtitles" ? languageName(k) : infoLabel(k))}</dt><dd>${value(section, k, v)}</dd>`).join("")}</dl>`;
 
     const top = Object.entries(info).filter(([k, v]) => k !== "subtitle_priority" && !isMap(v) && !isMapList(v));
     const sections = Object.entries(info).filter(([, v]) => isMap(v) || isMapList(v));

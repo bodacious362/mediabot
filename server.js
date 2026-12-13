@@ -33,6 +33,7 @@ import { createDaemonRouter } from "./lib/daemon/routes.js";
 import { Daemon } from "./lib/daemon/runner.js";
 import { externalSubtitleLanguages, refreshSubtitleLanguages } from "./lib/subtitles/languages.js";
 import { OpenSubtitles, PROVIDER } from "./lib/subtitles/opensubtitles.js";
+import { recordEnglish } from "./lib/subtitles/record.js";
 import { SUBTITLE_PRIORITIES } from "./lib/subtitles/priority.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1876,6 +1877,8 @@ app.delete("/api/review/entry", changesFiles("Deleting a file", async (req, res)
       if (lowest && !(await fs.lstat(path.join(folderPath, lowest)).catch(() => null))) await rescanShow(folderPath);
     } else {
       await refreshSubtitleLanguages(folderPath); // it may have been a subtitle
+      const { mainVideo, videos } = await reviewFolder(dir, folder, { sizes: false });
+      if (mainVideo) await recordEnglish(path.join(folderPath, mainVideo), { alone: videos === 1 });
     }
     const row = decorateRow(await reviewFolder(dir, folder), library, getReviewSettings());
     res.json({ deleted: entryPath, ...contents, row });

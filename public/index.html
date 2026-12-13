@@ -340,9 +340,11 @@
     #reviewTable th.sortable { cursor: pointer; user-select: none; }
     #reviewTable th.sortable:hover { color: #f3f4f6; }
     #reviewPanel .table-wrap { max-height: 65vh; }
+    #reviewTable td.subs { font-size: 14px; }
+    #reviewTable td.subs button { white-space: nowrap; }
     #reviewTable td.act { width: 1%; white-space: nowrap; }
-    #reviewTable td.act button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
-    #reviewTable td.act button:hover { background: #2563eb; }
+    #reviewTable td.act button, #reviewTable td.subs button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
+    #reviewTable td.act button:hover, #reviewTable td.subs button:hover { background: #2563eb; }
     #reviewTable td.act button.del:hover { background: #b91c1c; }
     #reviewTable tr.rematch-row > td { background: #111827; }
     #reviewTable .question { margin: 0; }
@@ -445,7 +447,7 @@
     .dt-head .titles { flex: 1; min-width: 0; }
     .dt-head h2 { margin: 0; display: block; font-size: 18px; overflow-wrap: anywhere; }
     .dt-head .sub { font-size: 13px; color: #9ca3af; overflow-wrap: anywhere; }
-    .dt-head button { width: auto; margin: 0; padding: 4px 12px; background: #374151; }
+    .dt-head button { width: auto; margin: 0; flex: none; padding: 4px 12px; background: #374151; }
     .dt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: min(500px, 50%) minmax(0, 1fr); }
     .dt-body > section { min-height: 0; overflow: auto; padding: 14px 16px; }
     .dt-body > section + section { border-left: 1px solid #374151; }
@@ -457,6 +459,8 @@
     #dtInfo dt { color: #9ca3af; }
     #dtInfo dd { margin: 0; overflow-wrap: anywhere; }
     #dtInfo a { color: #93c5fd; }
+    #dmSearch { margin-top: 20px; }
+    #dtInfo select { width: auto; margin: 0; padding: 2px 6px; font-size: 13px; }
     .dt-files button {
       width: auto; margin: 0; padding: 0; background: none; color: #93c5fd; text-align: left; font-size: 14px; overflow-wrap: anywhere;
     }
@@ -555,6 +559,16 @@
       .review-summary { grid-template-columns: repeat(2, 1fr); }
       .locations { grid-template-columns: 1fr; }
     }
+
+    /* ---------- Daemon ---------- */
+    .dm-job { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid #374151; }
+    .dm-job > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .dm-job small { display: block; color: #9ca3af; font-size: 13px; margin-top: 2px; }
+    .dm-job small.warn { color: #fbbf24; }
+    .dm-job .btns { display: flex; gap: 6px; flex: none; }
+    #dmLists summary { cursor: pointer; font-weight: 600; }
+    #dmLists .more { margin: 8px 0 0; font-size: 13px; }
+    #dmLists .file { padding: 6px 0; border-top: 1px solid #374151; font-size: 13px; overflow-wrap: anywhere; }
   </style>
 </head>
 
@@ -564,6 +578,7 @@
     <nav class="tabs" role="tablist" aria-label="Pages">
       <button id="tab-review" role="tab" class="active" aria-selected="true" onclick="showPage('review')">Library</button>
       <button id="tab-backup" role="tab" aria-selected="false" onclick="showPage('backup')">Backup</button>
+      <button id="tab-daemon" role="tab" aria-selected="false" onclick="showPage('daemon')">Daemon</button>
     </nav>
   </header>
 
@@ -642,12 +657,29 @@
             <th class="sortable" data-sort="rating">Rating</th>
             <th class="sortable" data-sort="size">Size</th>
             <th class="sortable" data-sort="status">Status</th>
+            <th class="sortable" data-sort="subtitles" id="thSubtitles">Subtitles</th>
             <th></th>
           </tr></thead>
           <tbody id="reviewRows"></tbody>
         </table>
       </div>
     </div>
+  </section>
+
+  <section id="page-daemon" role="tabpanel" aria-labelledby="tab-daemon" hidden>
+    <div id="dmError" class="bk-banner err" role="alert" hidden><span></span><button class="bk-ghost" onclick="dmSetError('')">Dismiss</button></div>
+    <div class="panel">
+      <div class="bk-head">
+        <h2>English subtitles</h2>
+        <div class="btns">
+          <button class="bk-ghost" id="dmScan" onclick="dmPost('scan', {})">Find English subtitles</button>
+          <button class="bk-ghost" id="dmPause" onclick="dmPost('pause', { paused: !dm.paused })"></button>
+        </div>
+      </div>
+      <div id="dmStatus"></div>
+    </div>
+    <input id="dmSearch" type="search" placeholder="Search titles, episodes (s01e02) and file names" aria-label="Search the subtitle queue" autocomplete="off" oninput="dmSearch()">
+    <div id="dmLists"></div>
   </section>
 
   <section id="page-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
@@ -770,7 +802,10 @@
         <h2 id="dtTitle"></h2>
         <div class="sub" id="dtFacts"></div>
         <div class="sub" id="dtPath"></div>
+        <div class="sub" id="dtFetchNote" role="status"></div>
       </div>
+      <button id="dtFetch" onclick="fetchDetailsSubtitles()">Fetch subtitles</button>
+      <button id="dtRefresh" onclick="refreshDetails()" title="Read info.yaml and the files again, to see new subtitles">↻ Refresh</button>
       <button onclick="$('details').close()">Close</button>
     </div>
     <div class="dt-body">
@@ -998,7 +1033,7 @@
 
   /* ---------- Tabs ---------- */
 
-  const PAGES = ["review", "backup"];
+  const PAGES = ["review", "backup", "daemon"];
 
   function showPage(target, { push = true } = {}) {
     let [page, sub] = String(target || "").split("/");
@@ -1016,6 +1051,7 @@
       else showOverview();
     }
     if (page === "backup") bkOpen();
+    if (page === "daemon") dmOpen();
   }
 
   /* ---------- Review ---------- */
@@ -1372,6 +1408,7 @@
           </div>
           <div class="btns">
             <button onclick="previewTitle(${i})" title="Random screenshots, or play the video">▶ Preview</button>
+            ${subtitlesButton(m, i)}
             ${m.pathIssues?.length ? `<button onclick="fixPath(${i})" title="Move and rename it for the match it already has">Fix path</button>` : ""}
             <button onclick="rematch(${i})" title="Search TheMovieDB and pick the right movie or show">${rematches.has(m.path) ? "Close" : m.tmdbId ? "Rematch" : "Find match"}</button>
             <button onclick="openInLibrary(${i})" title="Show it in its library's list">Open in library</button>
@@ -1743,7 +1780,8 @@
     });
 
     const { key, dir } = reviewSort;
-    const value = m => key === "status" ? REVIEW_ORDER[m.status] : m[key];
+    const value = m => key === "status" ? REVIEW_ORDER[m.status]
+      : key === "subtitles" ? m.subtitleLanguages?.map(languageName).join(", ") || null : m[key];
     rows.sort((a, b) => {
       const x = value(a), y = value(b);
       if (x == null && y == null) return 0;
@@ -1760,6 +1798,8 @@
       th.textContent = label + (th.dataset.sort === key ? (dir > 0 ? " ▲" : " ▼") : "");
     }
 
+    const movies = reviewLocation?.kind !== "tv"; // shows have no Subtitles column: it differs per episode
+    $("thSubtitles").hidden = !movies;
     const shownBytes = rows.reduce((sum, m) => sum + (m.size || 0), 0);
     $("reviewShown").textContent = (rows.length === total ? `${total} titles` : `${rows.length} of ${total} shown`)
       + (shownBytes ? ` · ${formatBytes(shownBytes)}` : "");
@@ -1790,9 +1830,10 @@
         <td class="num">${m.rating ? escapeHtml(m.rating) : ""}</td>
         <td class="num">${m.size != null ? formatBytes(m.size) : ""}</td>
         <td class="status-cell"><span class="status-badge s-${m.status}"><span class="dot"></span>${REVIEW_LABEL[m.status]}</span>${qualityBadge(m)}${kidsPicker(m, i)}</td>
-        <td class="act"><div class="btns"><button onclick="previewTitle(${i})" title="Random screenshots, or play the video">▶ Preview</button>${m.pathIssues?.length ? `<button onclick="fixPath(${i})" title="Move and rename it for the match it already has">Fix path</button>` : ""}<button onclick="rematch(${i})" title="Search TheMovieDB again and pick the right movie or show">${rematches.has(m.path) ? "Close" : "Rematch"}</button><button class="del" onclick="deleteTitle(${i})" title="${deleteTip(m)}">Delete</button></div></td>
+        ${movies ? `<td class="subs">${subtitlesCell(m, i)}</td>` : ""}
+        <td class="act"><div class="btns"><button onclick="previewTitle(${i})" title="Random screenshots, or play the video">▶ Preview</button>${movies ? "" : subtitlesButton(m, i)}${m.pathIssues?.length ? `<button onclick="fixPath(${i})" title="Move and rename it for the match it already has">Fix path</button>` : ""}<button onclick="rematch(${i})" title="Search TheMovieDB again and pick the right movie or show">${rematches.has(m.path) ? "Close" : "Rematch"}</button><button class="del" onclick="deleteTitle(${i})" title="${deleteTip(m)}">Delete</button></div></td>
       </tr>${rematches.has(m.path) ? renderRematch(m, i) : ""}`;
-    }).join("") : `<tr><td colspan="7" class="muted">Nothing matches.</td></tr>`;
+    }).join("") : `<tr><td colspan="${movies ? 8 : 7}" class="muted">Nothing matches.</td></tr>`;
     loadReviewFacts(rows);
     renderDetailsFacts(); // the open popup's, when its lookup was already running
   }
@@ -1830,15 +1871,44 @@
     $("dtPath").textContent = m.path;
     $("dtInfo").innerHTML = `<h3>info.yaml</h3><p class="muted">Reading…</p>`;
     renderDetailsFacts();
+    renderDetailsFetch();
+    $("dtRefresh").disabled = false;
     if (m.tmdbId) loadFacts([`${m.kind || "movie"}:${m.tmdbId}`], renderDetailsFacts);
     if (!$("details").open) $("details").showModal();
     openTreeFolder("");
+    loadDetailsInfo(d);
+  }
+
+  async function loadDetailsInfo(d) {
+    const { m } = d;
     try {
       const { info } = await detailsFetch("info", d);
       if (details === d) $("dtInfo").innerHTML = infoHtml(info, m);
     } catch (error) {
       if (details === d) $("dtInfo").innerHTML = `<h3>info.yaml</h3><p class="error">${escapeHtml(error.message)}</p>`;
     }
+  }
+
+  /** Read the popup's info.yaml and files again; the folders that are open stay open. */
+  async function refreshDetails() {
+    const d = details;
+    if (!d || d.deleting) return;
+    $("dtRefresh").disabled = true;
+    d.error = "";
+    const folders = [...d.tree].map(async ([sub, node]) => {
+      if (node.loading) return; // being read right now
+      if (!node.open) return d.tree.delete(sub); // read again when it is opened
+      try {
+        node.entries = (await detailsFetch("files", d, { sub })).entries;
+        node.error = null;
+      } catch (error) {
+        Object.assign(node, { entries: null, error: error.message });
+      }
+    });
+    await Promise.all([loadDetailsInfo(d), ...folders]);
+    if (details !== d) return;
+    $("dtRefresh").disabled = false;
+    renderTree();
   }
 
   /** Run time, studio, director and series under the popup's title. */
@@ -1873,10 +1943,112 @@
     const list = (section, map) => `<dl>${Object.entries(map)
       .map(([k, v]) => `<dt>${escapeHtml(infoLabel(k))}</dt><dd>${value(section, k, v)}</dd>`).join("")}</dl>`;
 
-    const top = Object.entries(info).filter(([, v]) => !isMap(v) && !isMapList(v));
+    const top = Object.entries(info).filter(([k, v]) => k !== "subtitle_priority" && !isMap(v) && !isMapList(v));
     const sections = Object.entries(info).filter(([, v]) => isMap(v) || isMapList(v));
-    return `<h3>info.yaml</h3>${list("", Object.fromEntries(top))}` + sections.map(([key, v]) =>
+    const written = String(info.subtitle_priority ?? "").trim().toLowerCase();
+    const priority = ["high", "low"].includes(written) ? written : "normal";
+    const picker = `<dl><dt><label for="dtPriority">Subtitle priority</label></dt><dd><select id="dtPriority" data-value="${priority}" onchange="setSubtitlePriority(this)"
+      title="Which titles the daemon gets missing English subtitles for first">${["high", "normal", "low"]
+      .map(v => `<option value="${v}"${v === priority ? " selected" : ""}>${infoLabel(v)}</option>`).join("")}</select>
+      <span class="error" role="alert"></span></dd></dl>`;
+    return `<h3>info.yaml</h3>${list("", Object.fromEntries(top))}${picker}` + sections.map(([key, v]) =>
       `<h3>${escapeHtml(infoLabel(key))}</h3>${(Array.isArray(v) ? v : [v]).map(map => list(key, map)).join("")}`).join("");
+  }
+
+  /* Fetch subtitles: only for titles with a match that is sure enough to look them up with. */
+  const canFetchSubtitles = m => !m.loose && Boolean(m.tmdbId) && ["confirmed", "auto"].includes(m.status);
+
+  const subtitlesButton = (m, i) => (canFetchSubtitles(m)
+    ? `<button onclick="fetchRowSubtitles(this, ${i})" title="Download English subtitles for its videos that have none, now">Fetch subtitles</button>` : "");
+
+  const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+  /** "eng" -> "English"; a code it doesn't know stays as it is. */
+  function languageName(code) {
+    try {
+      return languageNames.of(code) || code;
+    } catch {
+      return code;
+    }
+  }
+
+  /** The Subtitles column: a movie's subtitle languages, or the button to fetch them when it has none. */
+  function subtitlesCell(m, i) {
+    const SHOWN = 3;
+    const names = [...new Set((m.subtitleLanguages || []).map(languageName))]
+      .sort((a, b) => (b === "English") - (a === "English") || a.localeCompare(b));
+    if (!names.length) return subtitlesButton(m, i) || '<span class="muted" title="None known. Match this title first to fetch them">—</span>';
+    const more = names.length - SHOWN;
+    return `<span title="${escapeHtml(names.join(", "))}">${escapeHtml(names.slice(0, SHOWN).join(", "))}${more > 0 ? ` <span class="muted">+${more}</span>` : ""}</span>`;
+  }
+
+  function fetchRowSubtitles(button, index) {
+    const m = reviewRowsShown[index];
+    if (m) fetchSubtitles(button, m, rowDir(m), (text, state) => setReviewStatus(`${m.name || m.folder}: ${text}`, state));
+  }
+
+  function fetchDetailsSubtitles() {
+    const d = details;
+    if (!d) return;
+    // The popup may show another title by the time it is done: that one's button is its own.
+    const button = { set disabled(busy) { d.fetching = busy; renderDetailsFetch(); } };
+    fetchSubtitles(button, d.m, d.dir, (text, state) => {
+      d.fetchNote = { text, state };
+      renderDetailsFetch();
+    });
+  }
+
+  /** The popup's Fetch subtitles button, and how that went. */
+  function renderDetailsFetch() {
+    if (!details) return;
+    const { m, fetching, fetchNote } = details;
+    const can = canFetchSubtitles(m);
+    $("dtFetch").disabled = !can || Boolean(fetching);
+    $("dtFetch").title = can ? "Download English subtitles for its videos that have none, now"
+      : "Match this title first: subtitles are only looked up for a sure match";
+    $("dtFetchNote").textContent = fetchNote?.text || "";
+    $("dtFetchNote").style.color = fetchNote?.state === "error" ? "#f87171" : "";
+  }
+
+  /** Have the daemon get a title's missing subtitles next; `say(text, state)` shows how it went. */
+  async function fetchSubtitles(button, m, dir, say) {
+    if (m.kind === "tv" && !confirm(`Fetch English subtitles for every episode of ${m.name || m.folder} that has none?\n\nEach download counts towards the daily limit.`)) return;
+    button.disabled = true;
+    say("Checking for missing subtitles…", "running");
+    try {
+      let r = await reviewRequest("POST", "subtitle-fetch", { dir, folder: m.folder });
+      if (r.inside && confirm(`${m.name || m.folder}: ${r.inside === 1 ? "the video has" : `${r.inside} videos have`} subtitles inside the video file itself, as a track to turn on in the player. Not every player can show them.\n\nDownload a separate English subtitle file anyway?`)) {
+        r = await reviewRequest("POST", "subtitle-fetch", { dir, folder: m.folder, filesOnly: true });
+      }
+      const notes = [
+        r.queued ? `getting subtitles for ${bkPlural(r.queued, "video")}${r.waiting ? ` (${r.waiting})` : ""}. The Daemon page shows how it goes`
+          : r.unknown || r.unreadable || r.skipped ? "nothing to fetch"
+          : r.renamed ? "its only subtitle file had no language, so it is taken to be English and renamed"
+          : r.labelled ? "has English subtitles inside the video, which are now marked as English"
+          : r.yes ? (r.inside ? "English subtitles are inside the video file, as a track" : "already has English subtitles") : "no video files found",
+        r.unknown && `${bkPlural(r.unknown, "video")} with subtitles in an unknown language`,
+        r.unreadable && `${bkPlural(r.unreadable, "video")} can't be read`,
+        r.skipped && `${bkPlural(r.skipped, "video")} without a clear episode number`
+      ];
+      say(notes.filter(Boolean).join(" · "), "success");
+    } catch (error) {
+      say(error.message, "error");
+    }
+    button.disabled = false;
+  }
+
+  async function setSubtitlePriority(select) {
+    const d = details;
+    const note = select.nextElementSibling;
+    note.textContent = "";
+    select.disabled = true;
+    try {
+      await reviewRequest("POST", "subtitle-priority", { dir: d.dir, folder: d.m.folder, value: select.value });
+      select.dataset.value = select.value;
+    } catch (error) {
+      select.value = select.dataset.value;
+      note.textContent = `Could not save it: ${error.message}`;
+    }
+    select.disabled = false;
   }
 
   /** Open a folder of the popup's file tree ("" is the title's own), reading it the first time. */
@@ -2713,7 +2885,7 @@
 
   /** A library row's rematch panel. */
   function renderRematch(m, i) {
-    return `<tr class="rematch-row"><td colspan="7">${rematchPanel(m, i)}</td></tr>`;
+    return `<tr class="rematch-row"><td colspan="${reviewLocation?.kind === "tv" ? 7 : 8}">${rematchPanel(m, i)}</td></tr>`;
   }
 
   function rematchPanel(m, i) {
@@ -3278,6 +3450,157 @@
       ${preflight?.fits === false
         ? `<div class="bk-banner warn" style="margin-bottom:10px"><span>Preflight needs ${bkBytes(preflight.bytesToCopy)} but the destination has ${bkBytes(preflight.avail)} free.</span></div>`
         : ""}`;
+  }
+
+  /* ---------- Daemon ---------- */
+
+  let dm = {};
+  let dmShown = ""; // what is on the page, so that it is only redrawn when something changed
+  let dmTimer = null;
+  let dmSections = {}; // which lists are open, when not searching
+  let dmSearched = false; // whether the lists on the page are search results
+
+  const dmQuery = () => $("dmSearch").value.trim();
+
+  function dmSearch() {
+    clearTimeout(dmTimer);
+    dmTimer = setTimeout(dmLoad, 250);
+  }
+
+  function dmSetError(message) {
+    $("dmError").hidden = !message;
+    $("dmError").querySelector("span").textContent = message;
+  }
+
+  function dmOpen() {
+    clearTimeout(dmTimer);
+    dmLoad();
+  }
+
+  async function dmLoad() {
+    clearTimeout(dmTimer);
+    try {
+      const q = dmQuery();
+      const response = await fetch(`/api/daemon?${new URLSearchParams(q ? { q } : {})}`);
+      if (!response.ok) throw new Error("Unable to read the daemon's status");
+      const data = await response.json();
+      if (q !== dmQuery()) return; // typed on meanwhile: that search is on its way
+      dm = { ...data, q };
+      const state = JSON.stringify(dm);
+      if (state !== dmShown) dmRender();
+      dmShown = state;
+    } catch (error) {
+      dmSetError(error.message);
+    }
+    clearTimeout(dmTimer);
+    if (!$("page-daemon").hidden) dmTimer = setTimeout(dmLoad, 4000);
+  }
+
+  async function dmPost(what, body) {
+    dmSetError("");
+    try {
+      const response = await fetch(`/api/daemon/${what}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "That didn't work");
+    } catch (error) {
+      dmSetError(error.message);
+    }
+    dmLoad();
+  }
+
+  function dmAct(id, action) {
+    if (action === "remove" && !confirm("Delete this subtitle file, and stop looking for this video?")) return;
+    dmPost("job", { id, action });
+  }
+
+  const dmWhen = ms => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const dmFile = file => String(file).split("/").pop();
+
+  function dmTitle(j) {
+    const code = j.kind === "tv" ? ` · S${String(j.season).padStart(2, "0")}E${String(j.episode).padStart(2, "0")}` : "";
+    return `${j.name || dmFile(j.path)}${j.year ? ` (${j.year})` : ""}${code}`;
+  }
+
+  /** The buttons and the lines under a job's title, by the list it is in. */
+  function dmJob(j, actions) {
+    const r = j.result;
+    const facts = j.tmdbId && titleFacts.get(`${j.kind || "movie"}:${j.tmdbId}`);
+    const line = (text, cls = "") => (text ? `<small class="${cls}">${escapeHtml(text)}</small>` : "");
+    const timing = r && (r.hashMatch ? "made for this exact file" : r.offset != null ? `timing moved ${r.offset.toFixed(1)} s` : "");
+    const due = j.state === "waiting" && j.nextAt > Date.now() ? `trying again ${dmWhen(j.nextAt)}` : "";
+    return `<div class="dm-job"><div>
+        <strong>${escapeHtml(dmTitle(j))}</strong>
+        ${line(facts ? movieFacts(facts, { runtime: j.kind !== "tv", tv: j.kind === "tv" }) : "")}
+        ${line(dmFile(r?.to || j.path))}
+        ${r ? line([timing, r.release].filter(Boolean).join(" · ")) : ""}
+        ${j.state === "review" && r?.doubts?.length ? line(`Check it: ${r.doubts.join("; ")}`, "warn") : ""}
+        ${line([j.progress, j.state === "waiting" ? j.note : "", due].filter(Boolean).join(" · "))}
+        ${line(j.error, "warn")}
+      </div>
+      <div class="btns">${actions.map(([action, label, title]) =>
+        `<button class="bk-ghost" title="${title}" onclick="dmAct('${j.id}', '${action}')">${label}</button>`).join("")}</div></div>`;
+  }
+
+  function dmRender() {
+    const { current, scan, blocked } = dm;
+    $("dmPause").textContent = dm.paused ? "Resume" : "Pause";
+    $("dmScan").disabled = !dm.running || current?.scan || scan?.state === "waiting";
+
+    const status = !dm.running ? "Off in this server"
+      : dm.paused ? "Paused"
+      : current?.scan ? `Looking for missing subtitles${current.progress ? ` · ${current.progress}` : ""}`
+      : current ? `${current.progress || "Working"}: ${dmTitle(current)}`
+      : !dm.configured ? "Waiting for an OpenSubtitles API key"
+      : blocked ? `Waiting until ${dmWhen(blocked.until)}`
+      : dm.opensAt > Date.now() ? `Automatic downloads start ${dmWhen(dm.opensAt)}`
+      : "Idle";
+    const row = (label, value) => `<div class="bk-sumrow"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`;
+    const result = scan?.result;
+    $("dmStatus").innerHTML =
+      row("Now", status) +
+      row("Downloads left today", dm.remaining == null ? "Not known yet" : dm.more ? `${dm.remaining}, plus unused API keys` : dm.remaining) +
+      (result ? row("Last looked", `${dmWhen(result.at)} · ${result.missing} of ${result.videos} videos without English subtitles`) : "") +
+      (result?.unmatched ? row("Left out", `${bkPlural(result.unmatched, "title")} without a sure match`) : "") +
+      (dm.configured ? "" : `<div class="bk-banner warn"><span>To download subtitles, add OPENSUBTITLES_API_KEY to .env and start the container again.</span></div>`) +
+      (blocked ? `<div class="bk-banner warn"><span>${escapeHtml(blocked.reason)}</span></div>` : "") +
+      (scan?.error ? `<div class="bk-banner err"><span>The last search of the libraries failed: ${escapeHtml(scan.error)}</span></div>` : "");
+
+    const KEEP = ["keep", "Keep", "These subtitles are fine"];
+    const OTHER = ["another", "Try another", "Delete this subtitle file and download a different one"];
+    const REMOVE = ["remove", "Delete", "Delete this subtitle file and stop looking for this video"];
+    const RETRY = ["retry", "Try now", "Look for subtitles as soon as possible, without waiting for the end of the day"];
+    const SKIP = ["skip", "Skip", "Stop looking for this video"];
+    // Which lists were opened or closed by hand stay that way.
+    // A search opens every list it finds something in, and puts them back afterwards.
+    const now = Object.fromEntries([...document.querySelectorAll("#dmLists details")].map(d => [d.dataset.key, d.open]));
+    if (!dmSearched) dmSections = { ...dmSections, ...now };
+    const was = !dm.q ? dmSections : dmSearched ? now : {};
+    dmSearched = Boolean(dm.q);
+    const section = (key, label, total, body, open, hidden) => (total
+      ? `<details class="panel" data-key="${key}" ${was[key] ?? (open || dmSearched) ? "open" : ""}><summary>${label} <span class="muted">${total}</span></summary>${body}
+          ${hidden > 0 ? `<p class="muted more">and ${hidden} more</p>` : ""}</details>`
+      : "");
+    const jobs = (key, label, actions, open = false) =>
+      section(key, label, dm[key].total, dm[key].jobs.map(j => dmJob(j, actions)).join(""), open, dm[key].total - dm[key].jobs.length);
+    const files = (key, label, list = []) =>
+      section(key, label, list.length, list.slice(0, 200).map(f => `<div class="file">${escapeHtml(f)}</div>`).join(""), false, list.length - 200);
+
+    $("dmLists").innerHTML =
+      jobs("review", "Check these", [KEEP, OTHER, REMOVE], true) +
+      jobs("failed", "Failed", [RETRY, SKIP], true) +
+      jobs("next", "Up next", [RETRY, SKIP], true) +
+      jobs("done", "Added", [OTHER, REMOVE]) +
+      jobs("notFound", "None found yet", [RETRY, SKIP]) +
+      files("renamed", "Taken to be English and renamed", result?.renamed) +
+      files("labelled", "English subtitles inside the video, now marked as English", result?.labelled) +
+      files("unknown", "Has subtitles in an unknown language", result?.unknown) +
+      files("skipped", "Episode number not clear", result?.skipped) ||
+      `<p class="muted">${dm.q ? "Nothing in the queue matches." : "Nothing here yet."}</p>`;
+
+    loadFacts(["review", "failed", "next", "done", "notFound"].flatMap(k => dm[k].jobs)
+      .filter(j => j.tmdbId).map(j => `${j.kind || "movie"}:${j.tmdbId}`), dmRender);
   }
 
   /* ---------- Misc ---------- */

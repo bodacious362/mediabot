@@ -21,9 +21,19 @@ import { conflictingTitle, episodeCode, guessShowFolder, parseEpisode, seasonOfF
 import { folderSize, infoYamlChanges, readInfoYaml, reviewFolder, reviewLibrary, updateInfoYaml } from "./lib/review.js";
 import { infoDate } from "./lib/info-yaml.js";
 import { lowestQuality, updateShowQuality } from "./lib/show-quality.js";
-import { findSubtitles, isSubtitle, matchPercent, ownsFolder, planInfo, subtitleTags } from "./lib/sidecars.js";
+import { findSubtitles, matchPercent, ownsFolder, planInfo } from "./lib/sidecars.js";
 import { applyFix, folderClash, libraryRelative, mergeFolders, mergeInto, mergeLeftovers, moveFolder } from "./lib/relocate.js";
 import { createBackupRouter } from "./lib/backup.js";
+import { subtitleFetch } from "./lib/daemon/jobs/subtitle-fetch.js";
+import { canFetch, subtitleScan } from "./lib/daemon/jobs/subtitle-scan.js";
+import { Limits } from "./lib/daemon/limits.js";
+import { BusyError, PathLocks } from "./lib/daemon/locks.js";
+import { JobQueue } from "./lib/daemon/queue.js";
+import { createDaemonRouter } from "./lib/daemon/routes.js";
+import { Daemon } from "./lib/daemon/runner.js";
+import { externalSubtitleLanguages, refreshSubtitleLanguages } from "./lib/subtitles/languages.js";
+import { OpenSubtitles, PROVIDER } from "./lib/subtitles/opensubtitles.js";
+import { SUBTITLE_PRIORITIES } from "./lib/subtitles/priority.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -64,6 +74,31 @@ const reviewSettings = await new JsonStore(path.join(DATA_DIR, "review-config.js
 const tmdb = new TmdbClient({ cacheDir: path.join(DATA_DIR, "tmdb-cache") });
 
 let activeJob = null;
+
+// Held by whatever is changing files, so the daemon and the pages don't get in each other's way.
+const locks = new PathLocks();
+
+/**
+ * A request handler that changes files: waits for its turn first. It may touch any of the
+ * libraries, so it has everything to itself. Dry runs change nothing and go ahead.
+ */
+function changesFiles(label, handler, { long = false } = {}) {
+  return async (req, res) => {
+    if (req.body?.dryRun) return handler(req, res);
+    let release;
+    try {
+      release = await locks.acquire(["/"], label, { long });
+    } catch (error) {
+      return res.status(error instanceof BusyError ? 409 : 500).json({ error: error.message });
+    }
+    try {
+      // Nobody is there any more to see what a change made now would do.
+      if (!res.destroyed) await handler(req, res);
+    } finally {
+      release();
+    }
+  };
+}
 
 const DEV = process.argv.includes("--dev");
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -126,6 +161,7 @@ const BACKUP_MOUNT_BASE = process.env.BACKUP_MOUNT_BASE || "/mnt/usb";
 app.use("/api/backup", createBackupRouter({
   sourceBase: BACKUP_SOURCE_BASE,
   mountBase: BACKUP_MOUNT_BASE,
+  lockFolders: (folders, signal) => locks.acquire(folders, "A copy from a USB drive", { long: true, patient: true, signal }),
   onFilesRestored: async files => {
     for (const folder of showFoldersOf(files)) await rescanShow(folder);
   }
@@ -1333,7 +1369,7 @@ app.get("/api/review/config", (req, res) => {
  * again with the new kids ratings, and titles whose value changed move to the kids
  * library or out of it. With dryRun, only lists those changes (nothing is saved).
  */
-app.put("/api/review/config", async (req, res) => {
+app.put("/api/review/config", changesFiles("Saving the library settings", async (req, res) => {
   try {
     const data = validateReviewSettings(req.body);
     const next = { ...REVIEW_DEFAULTS, ...data };
@@ -1363,14 +1399,14 @@ app.put("/api/review/config", async (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
-});
+}));
 
 /**
  * Set a title's kid friendly status by hand ("yes" / "no": manual_yes / manual_no) or
  * give it back to the ratings ("auto"), then move it to the kids library or out of it
  * when it no longer fits where it is. With dryRun, only says what would happen.
  */
-app.post("/api/review/kids", async (req, res) => {
+app.post("/api/review/kids", changesFiles("A move between libraries", async (req, res) => {
   try {
     const { dir, folder, folderPath } = await reviewTarget(req.body || {});
     const choice = String(req.body?.value || "");
@@ -1405,7 +1441,7 @@ app.post("/api/review/kids", async (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
-});
+}));
 
 /** Each configured library folder with how many titles it has in each status. */
 app.get("/api/review/locations", async (req, res) => {
@@ -1477,6 +1513,52 @@ app.get("/api/review/info", async (req, res) => {
   try {
     const { folderPath } = await libraryTarget(req.query, { allowLoose: true });
     res.json({ path: folderPath, info: await readInfoYaml(folderPath) });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+/** Set a title's subtitle_priority, also for its downloads already in the daemon's queue. */
+app.post("/api/review/subtitle-priority", changesFiles("Setting a subtitle priority", async (req, res) => {
+  try {
+    const value = String(req.body?.value || "");
+    if (!SUBTITLE_PRIORITIES.includes(value)) throw new Error("Invalid subtitle priority: use high, normal or low");
+    const { folderPath } = await libraryTarget(req.body || {});
+    if (!(await readInfoYaml(folderPath))) throw new Error("This folder has no info.yaml");
+    await updateInfoYaml(folderPath, { subtitle_priority: value });
+    fetchJobs.prioritise(folderPath, value);
+    res.json({ value });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+}));
+
+/**
+ * Look for a title's missing English subtitles now, and download them without waiting for the
+ * end of the day: { queued, yes, unknown, unreadable, skipped, inside, waiting } (how many videos
+ * of each; inside: only in the video itself, which filesOnly in the request ignores; waiting: why they can't start yet, or null).
+ */
+app.post("/api/review/subtitle-fetch", async (req, res) => {
+  try {
+    const { dir, folder } = await libraryTarget(req.body || {});
+    if (!openSubtitles.configured) throw new Error("Add OPENSUBTITLES_API_KEY to .env first");
+    if (!daemon.running) throw new Error("The daemon is off in this server");
+    const filesOnly = req.body.filesOnly === true;
+    const row = await reviewFolder(dir, folder, { sizes: false });
+    if (!canFetch(row)) throw new Error("Match this title first: its match isn't sure");
+    const { jobs, ...counts } = await scanJobs.checkNow(row, { filesOnly });
+    // Also those skipped or done before: they were asked for again, and there are no subtitles now.
+    for (const job of jobs) {
+      if (job.state === "running") continue;
+      if (filesOnly) queue.update(job, { filesOnly });
+      fetchJobs.actions.retry(job);
+    }
+    daemon.wake();
+    const blocked = limits.blocked(PROVIDER);
+    const waiting = queue.data.paused ? "the daemon is paused"
+      : blocked ? blocked.reason
+      : daemon.current ? "the daemon finishes what it is doing first" : null;
+    res.json({ queued: jobs.length, ...counts, waiting });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -1740,7 +1822,7 @@ app.get("/api/review/folder", async (req, res) => {
 });
 
 /** Delete a title's folder and everything in it. Permanent: the page asks for confirmation first. */
-app.delete("/api/review/folder", async (req, res) => {
+app.delete("/api/review/folder", changesFiles("Deleting a title", async (req, res) => {
   try {
     if (activeJob?.kind === "execution") throw new Error("A rename is being executed. Wait for it to finish.");
     const { folderPath } = await deletableFolder(req.body || {}, { allowLoose: true });
@@ -1751,7 +1833,7 @@ app.delete("/api/review/folder", async (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
-});
+}));
 
 /** A file or folder inside a title's folder (never that folder itself), and what deleting it removes. */
 async function deletableEntry(body) {
@@ -1782,7 +1864,7 @@ app.get("/api/review/entry", async (req, res) => {
 });
 
 /** Delete one file or subfolder of a title. Permanent: the page asks for confirmation first. */
-app.delete("/api/review/entry", async (req, res) => {
+app.delete("/api/review/entry", changesFiles("Deleting a file", async (req, res) => {
   try {
     if (activeJob?.kind === "execution") throw new Error("A rename is being executed. Wait for it to finish.");
     const { dir, folder, folderPath, library, entryPath, isDir, contents } = await deletableEntry(req.body || {});
@@ -1792,13 +1874,15 @@ app.delete("/api/review/entry", async (req, res) => {
     if (library.kind === "tv") {
       const lowest = (await readInfoYaml(folderPath).catch(() => null))?.lowest_quality?.file;
       if (lowest && !(await fs.lstat(path.join(folderPath, lowest)).catch(() => null))) await rescanShow(folderPath);
+    } else {
+      await refreshSubtitleLanguages(folderPath); // it may have been a subtitle
     }
     const row = decorateRow(await reviewFolder(dir, folder), library, getReviewSettings());
     res.json({ deleted: entryPath, ...contents, row });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
-});
+}));
 
 /* ---------- Review: is each title where its match says it should be? ---------- */
 
@@ -1902,23 +1986,6 @@ function infoFields(match, kind, settings, { hadType = false, kidFriendly = null
   // Only TV matches are marked; a movie match clears an earlier "type: tv".
   if (tv || hadType) values.type = kind;
   return values;
-}
-
-/** Subtitle languages from the subtitle files in a title's folder and its Subs folders ("eng", "spa", …). */
-async function externalSubtitleLanguages(folderPath) {
-  const langs = [];
-  const visit = async (dir, depth) => {
-    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
-    for (const e of entries) {
-      if (e.isDirectory() && depth < 2) await visit(path.join(dir, e.name), depth + 1);
-      else if (isSubtitle(e.name)) {
-        const lang = subtitleTags(e.name).split(".")[1];
-        if (lang) langs.push(lang);
-      }
-    }
-  };
-  await visit(folderPath, 0);
-  return langs;
 }
 
 /**
@@ -2257,7 +2324,7 @@ const seasonWord = list => (list.length === 1 ? `season ${list[0]}` : `seasons $
  * record it in the folder's info.yaml (confidence: confirmed). With dryRun, only
  * says what would happen.
  */
-app.post("/api/review/match", async (req, res) => {
+app.post("/api/review/match", changesFiles("Matching a title", async (req, res) => {
   const controller = new AbortController();
   let wrapped = null; // a loose file being matched: the folder made for it
   // The response's "close" (not the request's: that fires once the body is read) means the browser went away.
@@ -2489,7 +2556,7 @@ app.post("/api/review/match", async (req, res) => {
   } finally {
     await wrapped?.restore().catch(error => console.warn(`[review] ${error.message}`));
   }
-});
+}));
 
 /* ---------- Plan: view, execute, export ---------- */
 
@@ -2506,7 +2573,7 @@ app.get("/api/plan/script", (req, res) => {
   res.type("text/plain").send(planToScript(plan));
 });
 
-app.post("/api/execute", async (req, res) => {
+app.post("/api/execute", changesFiles("A rename", async (req, res) => {
   const plan = planStore.data;
 
   if (!plan) {
@@ -2579,11 +2646,54 @@ app.post("/api/execute", async (req, res) => {
     activeJob = null;
     stream.end();
   }
+}, { long: true }));
+
+/* ---------- The daemon: background jobs ---------- */
+
+const queue = await new JobQueue(path.join(DATA_DIR, "queue.json")).load();
+const limits = new Limits(queue);
+const daemon = new Daemon({ queue, limits });
+const openSubtitles = new OpenSubtitles({
+  key: process.env.OPENSUBTITLES_API_KEY,
+  username: process.env.OPENSUBTITLES_USERNAME,
+  password: process.env.OPENSUBTITLES_PASSWORD,
+  userAgent: process.env.OPENSUBTITLES_USER_AGENT,
+  base: process.env.OPENSUBTITLES_URL // for tests
 });
+limits.forgetIfChanged(PROVIDER, openSubtitles.setup);
+const fetchJobs = subtitleFetch({ queue, limits, locks, client: openSubtitles, dir: path.join(DATA_DIR, "subtitles") });
+daemon.register(fetchJobs);
+const scanJobs = subtitleScan({
+  queue,
+  locks,
+  cacheFile: path.join(DATA_DIR, "subtitle-tracks.json"),
+  libraries: () => {
+    const settings = getReviewSettings();
+    return REVIEW_LOCATIONS.filter(l => settings[l.dirKey]).map(l => ({ label: l.label, dir: settings[l.dirKey] }));
+  }
+});
+daemon.register(scanJobs);
+app.use("/api/daemon", createDaemonRouter({ daemon, queue, limits, client: openSubtitles, fetchJobs }));
+
+// A development server next to the real one would run the same queue twice: off there unless asked for.
+const DAEMON = process.env.DAEMON ? !/^(0|off|no|false)$/i.test(process.env.DAEMON) : !DEV;
+
+let stopping = false;
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    await daemon.stop().catch(error => console.error(`[daemon] ${error.message}`));
+    process.exit(0);
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`FileBot Web UI listening on http://localhost:${PORT}`);
   if (!tmdb.configured) console.log("Warning: TMDB_API_KEY is not set; previews will fail until it is.");
   if (DEV) console.log("Dev mode: watching server.js and public/ for changes");
   console.log(`Backup: ${BACKUP_SOURCE_BASE} <-> USB drives under ${BACKUP_MOUNT_BASE}`);
+  // Only now that the port is ours: a second copy of the server never gets here.
+  if (DAEMON) daemon.start();
+  console.log(`Daemon: ${DAEMON ? "on" : "off"}${openSubtitles.configured ? "" : " (no OPENSUBTITLES_API_KEY: subtitles can't be downloaded)"}`);
 });

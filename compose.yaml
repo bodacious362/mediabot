@@ -4,6 +4,9 @@
 #
 # Settings come from .env (TMDB_API_KEY, BACKUP_SOURCE_BASE, BACKUP_MOUNT_BASE,
 # and optionally PORT, PUID, PGID, TZ).
+# To download subtitles: OPENSUBTITLES_API_KEY, and OPENSUBTITLES_USERNAME and
+# OPENSUBTITLES_PASSWORD for a higher daily limit. OPENSUBTITLES_API_KEY can be
+# several keys separated by commas: when one is used up, the next is used. DAEMON=off turns the daemon off.
 services:
   filebot-ui:
     build: .
@@ -11,6 +14,8 @@ services:
     container_name: filebot-ui
     restart: unless-stopped
     init: true
+    # Time for the daemon to stop what it is doing.
+    stop_grace_period: 30s
     # Owner of the media files. Must also be the user auto_usb/set-up.sh was run by,
     # which is the one allowed to mount USB drives.
     user: "${PUID:-1000}:${PGID:-1000}"

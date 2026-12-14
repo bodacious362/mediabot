@@ -1087,6 +1087,40 @@ function runCommand(bin, args, { timeout = 30000 } = {}) {
   });
 }
 
+/**
+ * A video from ?t=seconds on, converted while it plays, for what browsers can't play themselves
+ * (HEVC, AVI, AC3 and DTS sound). It starts at exactly that time, as 0; to seek, ask for another t.
+ */
+app.get("/api/media/converted", (req, res) => {
+  const filePath = String(req.query.path || "");
+  const t = Math.max(0, Number(req.query.t) || 0);
+  if (!isKnownFile(filePath)) return res.status(404).json({ error: "Unknown file" });
+
+  const child = spawn(FFMPEG_BIN, [
+    "-v", "error", "-nostdin",
+    "-ss", String(t), "-i", filePath,
+    "-map", "0:V:0", "-map", "0:a:0?", "-sn", "-dn",
+    "-vf", "scale='trunc(min(1280,iw)/2)*2':-2,format=yuv420p",
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", "48",
+    "-c:a", "aac", "-ac", "2", "-b:a", "160k",
+    "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"
+  ], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", chunk => (stderr = (stderr + chunk).slice(-2000)));
+  child.stdout.once("data", chunk => {
+    res.writeHead(200, { "Content-Type": "video/mp4", "Cache-Control": "no-store", "Accept-Ranges": "none" });
+    res.write(chunk);
+    // It waits whenever the browser has enough, so it never gets far ahead.
+    child.stdout.pipe(res);
+  });
+  const failed = message => {
+    if (!res.headersSent && !res.destroyed) res.status(500).json({ error: message });
+  };
+  child.on("error", error => failed(error.message));
+  child.on("close", () => failed(stderr.trim().split("\n").pop() || "Nothing to play at that time"));
+  res.on("close", () => child.kill("SIGKILL")); // the player was closed, or went elsewhere
+});
+
 // Limit how many ffmpeg processes run at once (frames load in parallel).
 let ffmpegRunning = 0;
 const ffmpegQueue = [];
@@ -1662,6 +1696,22 @@ app.post("/api/review/reanalysis", async (req, res) => {
   }
 });
 
+/** Re-Analyse one title, and wait for it: { result, row } (row: its Review row, when something about it changed). */
+app.post("/api/review/reanalysis/title", async (req, res) => {
+  try {
+    const { matching, subtitles, keepConfirmed, language } = req.body || {};
+    const { dir, folder } = await libraryTarget(req.body || {}, { allowLoose: true });
+    if (matching && !tmdb.configured) throw new Error("No TheMovieDB API key (TMDB_API_KEY).");
+    const settings = getReviewSettings();
+    const { kind } = REVIEW_LOCATIONS.find(l => settings[l.dirKey] && path.resolve(settings[l.dirKey]) === dir);
+    res.json(await reanalysis.analyseOne({ dir, folder, kind, library: kind === "tv" ? "tv" : "movies" }, {
+      matching: Boolean(matching), subtitles: Boolean(subtitles), keepConfirmed: keepConfirmed !== false, language: String(language || "English")
+    }));
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
 /** How it is going, and what was found since the answer with this ?since= token (see Reanalysis.status). */
 app.get("/api/review/reanalysis", (req, res) => {
   res.json(reanalysis.status(req.query.since));
@@ -1863,7 +1913,8 @@ async function reanalyseMatch({ dir, folder, folderPath, loose, info, kind, lang
 }
 
 /**
- * Re-Analyse, the subtitles: note in info.yaml which there are, and have the daemon fit the timing
+ * Re-Analyse, the subtitles: mark those that read as English but don't say
+ * their language, note in info.yaml which there are, and have the daemon fit the timing
  * of those not checked yet (that can take a while, so it isn't waited for). Missing ones
  * are queued for download, as every night. Returns how many videos and files of each, or { note }.
  */
@@ -1874,7 +1925,7 @@ async function reanalyseSubtitles({ dir, folder, loose, signal, writable }) {
     const row = await reviewFolder(dir, folder, { sizes: false });
     // Without a daemon here, the queue may be another server's: it is left alone.
     const enqueue = daemon.running;
-    const { jobs, ...counts } = await scanJobs.checkNow(row, { signal, enqueue: enqueue && canFetch(row) });
+    const { jobs, ...counts } = await scanJobs.checkNow(row, { signal, mark: true, enqueue: enqueue && canFetch(row) });
     const timing = await syncJobs.plan(row, { signal, enqueue });
     if (timing.queued) daemon.wake();
     return { ...counts, missing: jobs.length + counts.skipped, downloads: jobs.length, timing, daemon: enqueue };
@@ -2978,7 +3029,7 @@ const DAEMON = process.env.DAEMON ? !/^(0|off|no|false)$/i.test(process.env.DAEM
 const reanalysis = await new Reanalysis({
   file: path.join(DATA_DIR, "reanalysis.json"), keep: DAEMON, titlesOf: reanalysisTitles, analyse: reanalyseTitle
 }).load();
-app.use("/api/daemon", createDaemonRouter({ daemon, queue, limits, client: openSubtitles, fetchJobs, syncJobs, reanalysis }));
+app.use("/api/daemon", createDaemonRouter({ daemon, queue, locks, limits, client: openSubtitles, fetchJobs, syncJobs, scanJobs, reanalysis }));
 
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"]) {

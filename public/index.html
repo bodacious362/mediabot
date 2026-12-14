@@ -213,6 +213,18 @@
     .shot-zoom[hidden] { display: none; }
     .shot-zoom img { max-width: 98%; max-height: 90%; }
     dialog#player { position: fixed; }
+    .check-bar { padding: 0 14px 10px; font-size: 13px; }
+    .check-bar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+    .check-bar [hidden] { display: none; }
+    .check-bar button { width: auto; margin: 0; padding: 4px 12px; background: #374151; }
+    .check-bar .segmented button { border-radius: 0; background: transparent; }
+    .check-bar .segmented button.active { background: #2563eb; }
+    .check-bar input[type=number] { width: 84px; margin: 0; padding: 4px 8px; font-size: 13px; text-align: right; }
+    .check-bar input[type=range] { flex: 1; min-width: 160px; width: auto; margin: 0; padding: 0; }
+    .check-bar .acts { margin-left: auto; display: flex; gap: 8px; }
+    .check-bar .warn { color: #fde68a; }
+    #videoPane.checking video { max-height: calc(96vh - 270px); }
+    #playerVideo::cue { background: rgba(0, 0, 0, .75); }
     .player-error { padding: 12px 14px; background: #451a03; color: #fde68a; }
     .player-error a { color: #93c5fd; }
 
@@ -351,10 +363,9 @@
     #reviewTable th.sortable:hover { color: #f3f4f6; }
     #reviewPanel .table-wrap { max-height: 65vh; }
     #reviewTable td.subs { font-size: 14px; }
-    #reviewTable td.subs button { white-space: nowrap; }
     #reviewTable td.act { width: 1%; white-space: nowrap; }
-    #reviewTable td.act button, #reviewTable td.subs button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
-    #reviewTable td.act button:hover, #reviewTable td.subs button:hover { background: #2563eb; }
+    #reviewTable td.act button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
+    #reviewTable td.act button:hover { background: #2563eb; }
     #reviewTable td.act button.del:hover { background: #b91c1c; }
     #reviewTable tr.rematch-row > td { background: #111827; }
     #reviewTable .question { margin: 0; }
@@ -470,7 +481,10 @@
     .dt-head .titles { flex: 1; min-width: 0; }
     .dt-head h2 { margin: 0; display: block; font-size: 18px; overflow-wrap: anywhere; }
     .dt-head .sub { font-size: 13px; color: #9ca3af; overflow-wrap: anywhere; }
-    .dt-head button { width: auto; margin: 0; flex: none; padding: 4px 12px; background: #374151; }
+    #dtAnalysis .warn { color: #fbbf24; font-size: 12px; }
+    .dt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .dt-actions button { width: auto; margin: 0; flex: none; padding: 4px 12px; background: #374151; }
+    .dt-actions button.del:hover:not(:disabled) { background: #b91c1c; }
     .dt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: min(500px, 50%) minmax(0, 1fr); }
     .dt-body > section { min-height: 0; overflow: auto; padding: 14px 16px; }
     .dt-body > section + section { border-left: 1px solid #374151; }
@@ -482,7 +496,7 @@
     #dtInfo dt { color: #9ca3af; }
     #dtInfo dd { margin: 0; overflow-wrap: anywhere; }
     #dtInfo a { color: #93c5fd; }
-    #dmSearch { margin-top: 20px; }
+    #page-daemon .dm-search { margin-top: 20px; }
     #dtInfo select { width: auto; margin: 0; padding: 2px 6px; font-size: 13px; }
     .dt-files button {
       width: auto; margin: 0; padding: 0; background: none; color: #93c5fd; text-align: left; font-size: 14px; overflow-wrap: anywhere;
@@ -504,6 +518,9 @@
     .dt-files td { padding: 6px 4px; border-bottom: 1px solid #1f2937; overflow-wrap: anywhere; }
     .dt-files td.num { white-space: nowrap; text-align: right; color: #9ca3af; font-size: 13px; font-variant-numeric: tabular-nums; padding-left: 12px; }
     @media (max-width: 800px) {
+      .dt-head { flex-direction: column; }
+      .dt-head .titles { flex: none; }
+      .dt-actions { justify-content: flex-start; }
       .dt-body { display: block; overflow: auto; }
       .dt-body > section { overflow: visible; }
       .dt-body > section + section { border-left: 0; border-top: 1px solid #374151; }
@@ -598,9 +615,26 @@
     .dm-job small { display: block; color: #9ca3af; font-size: 13px; margin-top: 2px; }
     .dm-job small.warn { color: #fbbf24; }
     .dm-job .btns { display: flex; gap: 6px; flex: none; }
-    #dmLists summary { cursor: pointer; font-weight: 600; }
-    #dmLists .more { margin: 8px 0 0; font-size: 13px; }
-    #dmLists .file { padding: 6px 0; border-top: 1px solid #374151; font-size: 13px; overflow-wrap: anywhere; }
+    @media (max-width: 700px) {
+      .page-head { flex-wrap: wrap; }
+      .page-head [role="tablist"] { max-width: 100%; overflow-x: auto; }
+      .dm-job { flex-wrap: wrap; }
+      .dm-job > div:first-child { flex: 1 1 100%; }
+      .dm-job .btns { flex-wrap: wrap; }
+    }
+    .dm-lists summary { cursor: pointer; font-weight: 600; }
+    .rv-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
+    .rv-bar input { flex: 1 1 220px; width: auto; min-width: 0; margin: 0; padding: 7px 10px; font-size: 14px; }
+    .rv-bar .segmented button { font-size: 14px; }
+    .dm-lists h3 { margin: 14px 0 6px; font-size: 14px; }
+    .dm-lists .more { margin: 8px 0 0; font-size: 13px; }
+    .dm-lists .unk summary { font-weight: 400; }
+    .dm-lists .unk .share { margin-left: 6px; white-space: nowrap; }
+    .dm-lists .unk .sub { margin: 10px 0 10px 16px; }
+    .dm-lists .unk .lines { margin: 6px 0; padding: 8px 12px; border-left: 3px solid #374151; white-space: pre-line; }
+    .dm-lists .unk .set { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .dm-lists .unk select { width: auto; }
+    .dm-lists .file { padding: 6px 0; border-top: 1px solid #374151; font-size: 13px; overflow-wrap: anywhere; }
   </style>
 </head>
 
@@ -610,6 +644,7 @@
     <nav class="tabs" role="tablist" aria-label="Pages">
       <button id="tab-review" role="tab" class="active" aria-selected="true" onclick="showPage('review')">Library</button>
       <button id="tab-backup" role="tab" aria-selected="false" onclick="showPage('backup')">Backup</button>
+      <button id="tab-subtitles" role="tab" aria-selected="false" onclick="showPage('subtitles')">Subtitles</button>
       <button id="tab-daemon" role="tab" aria-selected="false" onclick="showPage('daemon')">Daemon</button>
     </nav>
   </header>
@@ -704,11 +739,26 @@
     </div>
   </section>
 
+  <section id="page-subtitles" role="tabpanel" aria-labelledby="tab-subtitles" hidden>
+    <div class="dm-error bk-banner err" role="alert" hidden><span></span><button class="bk-ghost" onclick="dmSetError('')">Dismiss</button></div>
+    <input class="dm-search" type="search" placeholder="Search titles, episodes (s01e02) and file names" aria-label="Search the subtitles" autocomplete="off" oninput="dmSearch(this)">
+    <div id="sbLists" class="dm-lists">
+      <div id="rvBar" class="rv-bar">
+        <input type="search" placeholder="Search what requires review" aria-label="Search what requires review" autocomplete="off" oninput="dmSearchSoon()">
+        <div class="segmented" role="group" aria-label="Movies or TV">
+          <button class="active" aria-pressed="true" data-kind="" onclick="rvSetKind(this)">All</button>
+          <button aria-pressed="false" data-kind="movie" onclick="rvSetKind(this)">Movies</button>
+          <button aria-pressed="false" data-kind="tv" onclick="rvSetKind(this)">TV</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="page-daemon" role="tabpanel" aria-labelledby="tab-daemon" hidden>
-    <div id="dmError" class="bk-banner err" role="alert" hidden><span></span><button class="bk-ghost" onclick="dmSetError('')">Dismiss</button></div>
+    <div class="dm-error bk-banner err" role="alert" hidden><span></span><button class="bk-ghost" onclick="dmSetError('')">Dismiss</button></div>
     <div class="panel">
       <div class="bk-head">
-        <h2>English subtitles</h2>
+        <h2>Overview</h2>
         <div class="btns">
           <button class="bk-ghost" id="dmScan" onclick="dmPost('scan', {})">Find English subtitles</button>
           <button class="bk-ghost" id="dmPause" onclick="dmPost('pause', { paused: !dm.paused })"></button>
@@ -716,8 +766,8 @@
       </div>
       <div id="dmStatus"></div>
     </div>
-    <input id="dmSearch" type="search" placeholder="Search titles, episodes (s01e02) and file names" aria-label="Search the subtitle queue" autocomplete="off" oninput="dmSearch()">
-    <div id="dmLists"></div>
+    <input class="dm-search" type="search" placeholder="Search titles, episodes (s01e02) and file names" aria-label="Search the queue" autocomplete="off" oninput="dmSearch(this)">
+    <div id="dmLists" class="dm-lists"></div>
   </section>
 
   <section id="page-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
@@ -853,11 +903,17 @@
         <h2 id="dtTitle"></h2>
         <div class="sub" id="dtFacts"></div>
         <div class="sub" id="dtPath"></div>
-        <div class="sub" id="dtFetchNote" role="status"></div>
+        <div class="sub" id="dtNote" role="status"></div>
+        <div id="dtAnalysis"></div>
       </div>
-      <button id="dtFetch" onclick="fetchDetailsSubtitles()">Fetch subtitles</button>
-      <button id="dtRefresh" onclick="refreshDetails()" title="Read info.yaml and the files again, to see new subtitles">↻ Refresh</button>
-      <button onclick="$('details').close()">Close</button>
+      <div class="dt-actions">
+        <button onclick="previewDetails()" title="Random screenshots, or play the video">▶ Preview</button>
+        <button id="dtFetch" onclick="fetchDetailsSubtitles()">Fetch subtitles</button>
+        <button id="dtReanalyse" onclick="reanalyseDetails()" title="Check only this title again: choose what to check">Re-Analyse</button>
+        <button id="dtDelete" class="del" onclick="deleteDetails()">Delete</button>
+        <button id="dtRefresh" onclick="refreshDetails()" title="Read info.yaml and the files again, to see new subtitles">↻ Refresh</button>
+        <button onclick="$('details').close()">Close</button>
+      </div>
     </div>
     <div class="dt-body">
       <section id="dtInfo" aria-label="info.yaml"></section>
@@ -892,6 +948,36 @@
     </div>
 
     <div id="videoPane" hidden>
+      <div id="checkBar" class="check-bar" hidden>
+        <div id="checkWhy" class="warn"></div>
+        <div id="checkFile" class="muted"></div>
+        <div class="row" id="checkVersions">
+          <span>Subtitles:</span>
+          <div class="segmented" role="group" aria-label="Version of the subtitles">
+            <button id="checkUnmodified" onclick="checkShow('unmodified')" title="As they were before the daemon fitted their timing">Unmodified</button>
+            <button id="checkModified" onclick="checkShow('modified')" title="With the timing as the daemon fitted it, or would have">Modified</button>
+            <button id="checkManual" onclick="checkShow('manual')" title="Move the unmodified ones by hand">Manual</button>
+          </div>
+          <span id="checkMove" class="row" style="margin: 0" hidden>
+            <button onclick="checkMoveBy(-1)" title="Show the lines 1 second earlier">-1s</button>
+            <button onclick="checkMoveBy(-0.1)" title="Show the lines 0.1 second earlier">-0.1s</button>
+            <input id="checkOffset" type="number" step="0.1" min="-3600" max="3600" aria-label="Seconds the lines are moved by"
+              title="Seconds the lines are moved by: more is later" onchange="checkMoveTo(Number(this.value))">
+            <button onclick="checkMoveBy(0.1)" title="Show the lines 0.1 second later">+0.1s</button>
+            <button onclick="checkMoveBy(1)" title="Show the lines 1 second later">+1s</button>
+          </span>
+          <span id="checkNote" class="muted" role="status"></span>
+        </div>
+        <div class="row">
+          <span id="checkSpots" class="row" style="margin: 0"></span>
+          <span id="checkActs" class="acts"></span>
+        </div>
+        <div class="row">
+          <input id="checkSeek" type="range" min="0" step="1" aria-label="Position in the video"
+            oninput="checkDragging = true; checkShowTime(Number(this.value))" onchange="checkDragging = false; checkGoto(Number(this.value))">
+          <span id="checkTime"></span>
+        </div>
+      </div>
       <video id="playerVideo" controls preload="metadata"></video>
       <div id="playerError" class="player-error" hidden>
         Your browser can't play this file. Browsers only play some formats
@@ -999,6 +1085,7 @@
   }
 
   function startVideo() {
+    if (playerCheck) return checkGoto(playerCheck.at);
     const src = `/api/media?path=${encodeURIComponent(playerEntry.path)}`;
     const video = $("playerVideo");
     $("playerError").hidden = true;
@@ -1019,8 +1106,12 @@
 
   let playerVideos = [];
 
-  /** Open the player on a list of videos ({ path, name, size }), with a picker when there are several. */
-  function openVideos(videos) {
+  /** Open the player on a list of videos ({ path, name, size }), with a picker when there are several. `check`: see playerCheck. */
+  function openVideos(videos, check = null) {
+    checkEnd();
+    playerCheck = check;
+    $("checkBar").hidden = !check;
+    $("videoPane").classList.toggle("checking", Boolean(check));
     playerVideos = videos;
     $("playerPick").innerHTML = videos
       .map((v, i) => `<option value="${i}">${escapeHtml(v.name)} (${formatBytes(v.size)})</option>`).join("");
@@ -1029,21 +1120,25 @@
     pickVideo(0);
   }
 
-  async function previewTitle(index) {
+  function previewTitle(index) {
     const m = reviewRowsShown[index];
-    if (!m) return;
+    if (m) playTitle(m, setReviewStatus);
+  }
+
+  /** Open a title's videos in the player; `say(text, state)` shows why that didn't work. */
+  async function playTitle(m, say) {
     if (m.file) return openVideos([{ path: m.path, name: m.file, size: m.size }]);
     try {
       const response = await fetch(`/api/review/videos?${new URLSearchParams({ dir: m.dir, folder: m.folder })}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-      if (!data.videos.length) return setReviewStatus(`No video file in ${m.folder}.`, "error");
+      if (!data.videos.length) return say(`No video file in ${m.folder}.`, "error");
       // A movie's main file is its largest; episodes stay in name order.
       openVideos(m.kind === "tv" || (m.libraryKind ?? reviewLocation?.kind) === "tv"
         ? data.videos
         : [...data.videos].sort((a, b) => b.size - a.size));
     } catch (error) {
-      setReviewStatus(`Could not open ${m.folder}: ${error.message}`, "error");
+      say(`Could not open ${m.folder}: ${error.message}`, "error");
     }
   }
 
@@ -1058,12 +1153,177 @@
     showTab(playerTab);
   }
 
+  /* The player for subtitles someone should check: they are shown with the video, and it can jump to where they speak. */
+
+  // { job, path, seconds, direct, current, versions, offset, lines, at, base }; offset: how far Manual moves them; base: the video's time at the player's 0,
+  // lines: those of the version shown. The rest: see the server's /job/:id/play.
+  let playerCheck = null;
+  let checkTrack = null;
+  let checkDragging = false;
+  let checkAsked = 0;
+
+  async function dmCheck(id) {
+    const job = [...dm.review.jobs, ...dm.syncReview.jobs].find(j => j.id === id);
+    if (!job) return;
+    const asked = ++checkAsked;
+    dmSetError("");
+    try {
+      const response = await fetch(`/api/daemon/job/${id}/play`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to open the video");
+      if (asked !== checkAsked || $("player").open) return; // another one was clicked meanwhile
+      checkStart(job, data);
+    } catch (error) {
+      dmSetError(error.message);
+    }
+  }
+
+  function checkStart(job, data) {
+    const lines = data.versions[data.current];
+    $("checkWhy").textContent = `Check it: ${job.result?.doubts?.join("; ") || "do the lines appear as they are said?"}`;
+    $("checkVersions").hidden = Object.keys(data.versions).length < 2;
+    $("checkSeek").max = Math.floor(data.seconds || Math.max(0, ...lines.map(l => l.end)));
+    const tab = playerTab;
+    playerTab = "video";
+    openVideos([{ path: data.path, name: dmFile(data.path), size: 0 }],
+      { ...data, job, lines, offset: 0, at: checkSpots(lines, data.seconds)[0][1], base: 0 });
+    playerTab = tab; // the Library page's previews open as they did
+    checkDraw(data.current);
+  }
+
+  /** Where to look: [label, seconds], just before some of the lines. */
+  function checkSpots(all, seconds) {
+    const lines = all.filter(l => !seconds || l.start < seconds - 5); // those past the end can't be jumped to
+    if (!lines.length) return [["Start", 0]];
+    return [["First line", 0], ["¼", 0.25], ["½", 0.5], ["¾", 0.75], ["Last lines", 1]].map(([label, part]) => {
+      const line = lines[part === 1 ? Math.max(0, lines.length - 5) : Math.floor(lines.length * part)];
+      return [label, Math.max(0, line.start - 3)];
+    });
+  }
+
+  /** The parts of the bar that depend on which version is shown. */
+  function checkDraw(version) {
+    const { job, file, lines, seconds, current, offset } = playerCheck;
+    const manual = version === "manual";
+    $("checkManual").classList.toggle("active", manual);
+    $("checkMove").hidden = !manual;
+    $("checkOffset").value = offset.toFixed(1).replace(/^-0\.0$/, "0.0");
+    $("checkUnmodified").classList.toggle("active", version === "unmodified");
+    $("checkModified").classList.toggle("active", version === "modified");
+    $("checkNote").textContent = manual && !offset ? "the unmodified ones: move them until they fit" : version === current ? "this is the file next to the video now" : "only shown here, until you choose to use it";
+    $("checkFile").textContent = `${dmFile(file)} · ${lines.length ? "if it fits at the first line but not at the last, its speed is wrong" : "no lines to show: it is empty, or another format than its name says"}`;
+    $("checkSpots").innerHTML = checkSpots(lines, seconds).map(([label, t]) =>
+      `<button title="Play from ${formatTime(t)}" onclick="checkGoto(${t})">${label}</button>`).join("");
+    const [keep, ...others] = dmReviewActions(job);
+    const same = manual && !offset ? "unmodified" : version; // not moved (yet)
+    const use = same === current ? keep : { modified: USE_MODIFIED, unmodified: USE_UNMODIFIED, manual: USE_MANUAL }[same];
+    $("checkActs").innerHTML = [...(same === current || lines.length ? [use] : []), ...others].map(([action, label, title]) =>
+      `<button title="${title}" onclick="checkAct('${job.id}', '${action}')">${label}</button>`).join("");
+  }
+
+  /** Show the "modified" or the "unmodified" version; the video plays on where it is. */
+  async function checkShow(version) {
+    const c = playerCheck;
+    c.wanted = version;
+    if (version === "manual") {
+      // Those moved to before the start are gone.
+      c.lines = c.versions.unmodified.map(l => ({ ...l, start: Math.max(0, l.start + c.offset), end: l.end + c.offset })).filter(l => l.end > 0);
+      checkCues();
+      return checkDraw(version);
+    }
+    if (!c.versions[version]) {
+      $("checkNote").textContent = "Fitting the timing: this takes some seconds, up to a minute for a long film…";
+      try {
+        const response = await fetch(`/api/daemon/job/${c.job.id}/lines/${version}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to get that version");
+        c.versions[version] = data.lines;
+      } catch (error) {
+        if (playerCheck === c && c.wanted === version) $("checkNote").textContent = error.message;
+        return;
+      }
+      if (playerCheck !== c || c.wanted !== version) return; // closed, or the other one was chosen meanwhile
+    }
+    c.lines = c.versions[version];
+    checkCues();
+    checkDraw(version);
+  }
+
+  const checkMoveBy = seconds => checkMoveTo(playerCheck.offset + seconds);
+
+  /** Manual: show the lines `seconds` later than in the unmodified version (negative: earlier). */
+  function checkMoveTo(seconds) {
+    playerCheck.offset = Math.max(-3600, Math.min(3600, Math.round(seconds * 10) / 10 || 0));
+    checkShow("manual");
+  }
+
+  function checkAct(id, action) {
+    if (dmAct(id, action, action === "manual" ? { offset: playerCheck.offset } : {})) closePlayer();
+  }
+
+  function checkEnd() {
+    playerCheck = null;
+    checkDragging = false;
+    $("checkBar").hidden = true;
+    $("videoPane").classList.remove("checking");
+    if (checkTrack) {
+      checkTrack.mode = "hidden"; // a disabled track's cues can't be reached
+      for (const cue of [...checkTrack.cues]) checkTrack.removeCue(cue);
+      checkTrack.mode = "disabled";
+    }
+  }
+
+  /** Play from `t` seconds into the video. A converted one is a new stream each time, whose 0 is `t`. */
+  function checkGoto(t) {
+    const c = playerCheck;
+    const video = $("playerVideo");
+    const q = `path=${encodeURIComponent(c.path)}`;
+    const src = c.direct ? `/api/media?${q}` : `/api/media/converted?${q}&t=${t}`;
+    c.at = t;
+    c.base = c.direct ? 0 : t;
+    $("playerError").hidden = true;
+    $("playerDownload").href = `/api/media?${q}`;
+    $("playerDownload").download = dmFile(c.path);
+    if (video.getAttribute("src") !== src) video.src = src;
+    if (c.direct) video.currentTime = t;
+    else if (video.currentTime) video.currentTime = 0;
+
+    checkCues();
+    checkShowTime(t);
+    video.play().catch(() => {});
+  }
+
+  /** Put the lines of the version shown in the player. */
+  function checkCues() {
+    const { lines, base } = playerCheck;
+    checkTrack ??= $("playerVideo").addTextTrack("subtitles", "Subtitles to check", "en");
+    checkTrack.mode = "showing";
+    for (const cue of [...checkTrack.cues]) checkTrack.removeCue(cue);
+    for (const l of lines) {
+      if (l.end > base) checkTrack.addCue(new VTTCue(Math.max(0, l.start - base), l.end - base, l.text));
+    }
+  }
+
+  function checkShowTime(t) {
+    if (!checkDragging) $("checkSeek").value = t;
+    $("checkTime").textContent = `${formatTime(t)} of ${formatTime(Number($("checkSeek").max))}`;
+  }
+
+  $("playerVideo").addEventListener("timeupdate", () => {
+    const video = $("playerVideo");
+    // Not while it is loading: its time is 0 then, or the last video's.
+    if (!playerCheck || checkDragging || video.seeking || video.readyState < 2) return;
+    playerCheck.at = playerCheck.base + video.currentTime;
+    checkShowTime(playerCheck.at);
+  });
+
   function closePlayer() {
     $("player").close();
   }
 
   // Stop playback and release the stream whenever the popup closes (button, Esc, backdrop).
   $("player").addEventListener("close", () => {
+    checkEnd();
     stopVideo();
     $("shotZoom").hidden = true;
   });
@@ -1080,12 +1340,18 @@
   });
 
   $("playerVideo").addEventListener("error", () => {
-    if ($("playerVideo").getAttribute("src")) $("playerError").hidden = false;
+    if (!$("playerVideo").getAttribute("src")) return;
+    if (playerCheck?.direct) {
+      // This browser can't play it after all: convert it.
+      playerCheck.direct = false;
+      return checkGoto(playerCheck.at);
+    }
+    $("playerError").hidden = false;
   });
 
   /* ---------- Tabs ---------- */
 
-  const PAGES = ["review", "backup", "daemon"];
+  const PAGES = ["review", "backup", "subtitles", "daemon"];
 
   function showPage(target, { push = true } = {}) {
     let [page, sub] = String(target || "").split("/");
@@ -1103,7 +1369,7 @@
       else showOverview();
     }
     if (page === "backup") bkOpen();
-    if (page === "daemon") dmOpen();
+    if (page === "subtitles" || page === "daemon") dmOpen();
   }
 
   /* ---------- Review ---------- */
@@ -2023,8 +2289,8 @@
         <td class="num">${m.rating ? escapeHtml(m.rating) : ""}</td>
         <td class="num">${m.size != null ? formatBytes(m.size) : ""}</td>
         <td class="status-cell"><span class="status-badge s-${m.status}"><span class="dot"></span>${REVIEW_LABEL[m.status]}</span>${qualityBadge(m)}${kidsPicker(m, i)}</td>
-        ${movies ? `<td class="subs">${subtitlesCell(m, i)}</td>` : ""}
-        <td class="act"><div class="btns"><button onclick="previewTitle(${i})" title="Random screenshots, or play the video">▶ Preview</button>${movies ? "" : subtitlesButton(m, i)}${m.pathIssues?.length ? `<button onclick="fixPath(${i})" title="Move and rename it for the match it already has">Fix path</button>` : m.tmdbId && severalVideos(m) ? `<button onclick="fixPath(${i})" title="Its folder has several video files: pick which one is this movie, and separate or delete the others">Choose video</button>` : ""}<button onclick="rematch(${i})" title="Search TheMovieDB again and pick the right movie or show">${rematches.has(m.path) ? "Close" : "Rematch"}</button><button class="del" onclick="deleteTitle(${i})" title="${deleteTip(m)}">Delete</button></div></td>
+        ${movies ? `<td class="subs">${subtitlesCell(m)}</td>` : ""}
+        <td class="act"><div class="btns">${m.pathIssues?.length ? `<button onclick="fixPath(${i})" title="Move and rename it for the match it already has">Fix path</button>` : m.tmdbId && severalVideos(m) ? `<button onclick="fixPath(${i})" title="Its folder has several video files: pick which one is this movie, and separate or delete the others">Choose video</button>` : ""}<button onclick="rematch(${i})" title="Search TheMovieDB again and pick the right movie or show">${rematches.has(m.path) ? "Close" : "Rematch"}</button></div></td>
       </tr>${rematches.has(m.path) ? renderRematch(m, i) : ""}${showsFiles(m, reviewView) ? filesOf(m).map(fileRow).join("") : ""}`;
     }).join("") : `<tr><td colspan="${movies ? 8 : 7}" class="muted">Nothing matches.</td></tr>`;
     loadReviewFacts(rows);
@@ -2060,11 +2326,11 @@
     const m = reviewRowsShown[index];
     if (!m) return;
     const d = (details = { dir: m.dir, m, tree: new Map(), rows: [] });
-    $("dtTitle").textContent = m.name ? `${m.name}${m.year ? ` (${m.year})` : ""}` : m.folder;
     $("dtPath").textContent = m.path;
+    $("dtAnalysis").innerHTML = "";
     $("dtInfo").innerHTML = `<h3>info.yaml</h3><p class="muted">Reading…</p>`;
     renderDetailsFacts();
-    renderDetailsFetch();
+    renderDetailsHead();
     $("dtRefresh").disabled = false;
     if (m.tmdbId) loadFacts([`${m.kind || "movie"}:${m.tmdbId}`], renderDetailsFacts);
     if (!$("details").open) $("details").showModal();
@@ -2167,12 +2433,12 @@
     }
   }
 
-  /** The Subtitles column: a movie's subtitle languages, or the button to fetch them when it has none. */
-  function subtitlesCell(m, i) {
+  /** The Subtitles column: a movie's subtitle languages. */
+  function subtitlesCell(m) {
     const SHOWN = 3;
     const names = [...new Set((m.subtitleLanguages || []).map(languageName))]
       .sort((a, b) => (b === "English") - (a === "English") || a.localeCompare(b));
-    if (!names.length) return subtitlesButton(m, i) || '<span class="muted" title="None known. Match this title first to fetch them">—</span>';
+    if (!names.length) return `<span class="muted" title="None known. ${canFetchSubtitles(m) ? "Open the title to fetch them" : "Match this title first to fetch them"}">—</span>`;
     const more = names.length - SHOWN;
     return `<span title="${escapeHtml(names.join(", "))}">${escapeHtml(names.slice(0, SHOWN).join(", "))}${more > 0 ? ` <span class="muted">+${more}</span>` : ""}</span>`;
   }
@@ -2186,23 +2452,73 @@
     const d = details;
     if (!d) return;
     // The popup may show another title by the time it is done: that one's button is its own.
-    const button = { set disabled(busy) { d.fetching = busy; renderDetailsFetch(); } };
-    fetchSubtitles(button, d.m, d.dir, (text, state) => {
-      d.fetchNote = { text, state };
-      renderDetailsFetch();
-    });
+    const button = { set disabled(busy) { d.busy = busy ? "fetch" : null; renderDetailsHead(); } };
+    fetchSubtitles(button, d.m, d.dir, detailsSay(d));
   }
 
-  /** The popup's Fetch subtitles button, and how that went. */
-  function renderDetailsFetch() {
+  /** Shows how an action of popup `d` goes: in the popup, or on the page once it was closed. */
+  const detailsSay = d => (text, state = "") => {
+    d.actionNote = { text, state };
+    if (details === d) renderDetailsHead();
+    else setReviewStatus(`${d.m.name || d.m.folder}: ${text}`, state);
+  };
+
+  function previewDetails() {
+    if (details) playTitle(details.m, detailsSay(details));
+  }
+
+  async function deleteDetails() {
+    const d = details;
+    if (!d || d.busy || d.deleting || d.rematch?.state.busy) return;
+    d.busy = "delete";
+    renderDetailsHead();
+    await removeTitle(d.m, detailsSay(d));
+    d.busy = null;
+    renderDetailsHead();
+  }
+
+  /** Re-Analyse only the popup's title, after asking what to check. */
+  async function reanalyseDetails() {
+    const d = details;
+    if (!d || d.busy || d.deleting || d.rematch?.state.busy) return;
+    const say = detailsSay(d);
+    const choice = await askReanalyse(d.m.name || d.m.folder, `Only this title: ${d.m.folder}`);
+    if (!choice) return;
+    d.busy = "reanalyse";
+    if (details === d) $("dtAnalysis").innerHTML = "";
+    say("Re-Analysing…", "running");
+    try {
+      const { result, row } = await reviewRequest("POST", "reanalysis/title",
+        { dir: d.dir, folder: d.m.folder, language: reviewLanguage(), ...choice });
+      if (row) d.m = { ...d.m, ...row };
+      d.busy = null;
+      say("Re-Analysed.", "success");
+      if (details === d) {
+        $("dtAnalysis").innerHTML = verdictLine(d.m, result) || `<div class="sub">Nothing to change.</div>`;
+        refreshDetails();
+      }
+      await loadReanalysis(); // what was found also shows in the library's list
+      await reviewChanged(d.dir, () => { if (row) updateRow(d.m.path, row); });
+    } catch (error) {
+      d.busy = null;
+      say(`Could not re-analyse it: ${error.message}`, "error");
+    }
+  }
+
+  /** The popup's title and buttons, and how the last action went. */
+  function renderDetailsHead() {
     if (!details) return;
-    const { m, fetching, fetchNote } = details;
+    const { m, busy, actionNote } = details;
     const can = canFetchSubtitles(m);
-    $("dtFetch").disabled = !can || Boolean(fetching);
+    $("dtTitle").textContent = m.name ? `${m.name}${m.year ? ` (${m.year})` : ""}` : m.folder;
+    $("dtReanalyse").disabled = $("dtDelete").disabled = Boolean(busy);
+    $("dtReanalyse").textContent = busy === "reanalyse" ? "Re-Analysing…" : "Re-Analyse";
+    $("dtDelete").title = deleteTip(m);
+    $("dtFetch").disabled = !can || Boolean(busy);
     $("dtFetch").title = can ? "Download English subtitles for its videos that have none, now"
       : "Match this title first: subtitles are only looked up for a sure match";
-    $("dtFetchNote").textContent = fetchNote?.text || "";
-    $("dtFetchNote").style.color = fetchNote?.state === "error" ? "#f87171" : "";
+    $("dtNote").textContent = actionNote?.text || "";
+    $("dtNote").style.color = actionNote?.state === "error" ? "#f87171" : "";
   }
 
   /** Have the daemon get a title's missing subtitles next; `say(text, state)` shows how it went. */
@@ -2713,9 +3029,13 @@
   };
 
   /** Delete a title's folder, after a confirmation that shows what goes with it. */
-  async function deleteTitle(index) {
+  function deleteTitle(index) {
     const m = reviewRowsShown[index];
-    if (!m) return;
+    if (m) removeTitle(m, setReviewStatus);
+  }
+
+  /** The same for a title's row; `say(text, state)` shows how it goes until it is deleted. */
+  async function removeTitle(m, say) {
     // A file's row: only that file, never its folder.
     const where = { dir: m.dir, folder: m.folder, ...(m.file ? { sub: m.file } : {}) };
     const what = m.file ? "entry" : "folder";
@@ -2736,11 +3056,8 @@
         "",
         "This can't be undone."
       ];
-      if (!confirm(lines.join("\n"))) {
-        setReviewStatus("Nothing deleted.");
-        return;
-      }
-      setReviewStatus(`Deleting ${label}…`, "running");
+      if (!confirm(lines.join("\n"))) return say("Nothing deleted.");
+      say(`Deleting ${label}…`, "running");
       const del = await fetch(`/api/review/${what}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -2750,13 +3067,14 @@
       if (!del.ok) throw new Error(result.error || `HTTP ${del.status}`);
       rematches.delete(m.path);
       allResults.get(m.library)?.delete(m.path);
+      if (details?.m.path === m.path) $("details").close();
       setReviewStatus(`Deleted ${result.deleted} (${result.files} file(s), ${formatBytes(result.bytes)}).`, "success");
       await reviewChanged(where.dir, () => {
         if (m.file) review.movies = review.movies.map(x => (x.path === m.title.path ? { ...x, ...result.row } : x));
         else review.movies = review.movies.filter(x => x.path !== m.path);
       });
     } catch (error) {
-      setReviewStatus(`Could not delete ${label}: ${error.message}`, "error");
+      say(`Could not delete ${label}: ${error.message}`, "error");
     }
   }
 
@@ -2961,7 +3279,7 @@
         : `${s.yes} of ${videos} videos${s.unknown ? `, ${s.unknown} not clear` : ""}`,
       s.downloads && "queued for download",
       t.queued && `timing of ${bkPlural(t.queued, "file")} queued to be fitted`,
-      t.doubtful && `timing of ${bkPlural(t.doubtful, "file")} doubtful: check it on the Daemon page`,
+      t.doubtful && `timing of ${bkPlural(t.doubtful, "file")} doubtful: check it on the Subtitles page`,
       unchecked > 0 && `timing of ${bkPlural(unchecked, "file")} not checked: the daemon is off`,
       t.files > 0 && t.complete === t.files && "timing fits"
     ].filter(Boolean).join(" · ");
@@ -2991,8 +3309,7 @@
     ].filter(Boolean).join(" · ");
   }
 
-  function verdictLine(m) {
-    const a = openResults().get(m.path);
+  function verdictLine(m, a = openResults().get(m.path)) {
     if (!a) return "";
     if (a.error) return `<div class="verdict notfound">Re-Analysis failed: ${escapeHtml(a.error)}</div>`;
     const pct = a.auto?.score != null ? ` (${Math.round(Math.min(a.auto.score, 1) * 100)}%)` : "";
@@ -3021,13 +3338,10 @@
     raResolve = null;
   }
 
-  /** The dialog before re-analysing `titles`: { matching, subtitles, keepConfirmed }, or null when cancelled. */
-  function askReanalyse(label, titles) {
-    const confirmed = titles.filter(m => m.status === "confirmed").length;
-    const unmatched = titles.filter(m => !m.tmdbId).length;
+  /** The dialog before re-analysing; `what` says which titles: { matching, subtitles, keepConfirmed }, or null when cancelled. */
+  function askReanalyse(label, what) {
     $("raLibrary").textContent = label;
-    $("raCounts").textContent = `All ${titles.length} title(s): ${confirmed} confirmed` +
-      (unmatched ? `, ${unmatched} with no match yet` : "") + ".";
+    $("raCounts").textContent = what;
     return new Promise(resolve => {
       raResolve = resolve;
       $("reanalyseDialog").showModal();
@@ -3090,6 +3404,8 @@
 
   function raSummary() {
     const { run } = ra;
+    // Only titles done on their own, from their popup.
+    if (!run) return `Re-Analysed ${[...allResults.values()].reduce((n, r) => n + r.size, 0)} title(s).`;
     return run.state === "stopped" ? `Re-Analysis of ${raLabel(run.library)} stopped after ${run.done} of ${run.total}.`
       : `Re-Analysed ${raLabel(run.library)}: ${run.done} title(s).`;
   }
@@ -3113,7 +3429,10 @@
   }
 
   async function startReanalysis(library, titles) {
-    const choice = await askReanalyse(raLabel(library), titles);
+    const confirmed = titles.filter(m => m.status === "confirmed").length;
+    const unmatched = titles.filter(m => !m.tmdbId).length;
+    const choice = await askReanalyse(raLabel(library), `All ${titles.length} title(s): ${confirmed} confirmed` +
+      (unmatched ? `, ${unmatched} with no match yet` : "") + ".");
     if (choice) await reanalysisRequest("", { library, language: reviewLanguage(), ...choice });
   }
 
@@ -3151,7 +3470,7 @@
       const n = found ? (l.titles || []).filter(m => needsCheck(m, found.get(m.path))).length : 0;
       return n ? `<button onclick="openLocation('${l.key}', 'reanalysis')" title="Open these in ${escapeHtml(l.label)}">${escapeHtml(l.label)}: ${n} to check</button>` : "";
     }).join("");
-    bar.innerHTML = `<span class="grow">${raSummary()} <span class="muted">${dmWhen(ra.run.finishedAt)}</span> · ${resultsText(results)}</span>${links}
+    bar.innerHTML = `<span class="grow">${raSummary()} <span class="muted">${ra.run ? dmWhen(ra.run.finishedAt) : ""}</span> · ${resultsText(results)}</span>${links}
       <button onclick="reanalysisRequest('/clear', { library: 'all' })" style="background:#374151">Clear</button>`;
   }
 
@@ -3830,7 +4149,7 @@
         : ""}`;
   }
 
-  /* ---------- Daemon ---------- */
+  /* ---------- Subtitles and Daemon ---------- */
 
   let dm = {};
   let dmShown = ""; // what is on the page, so that it is only redrawn when something changed
@@ -3838,40 +4157,81 @@
   let dmSections = {}; // which lists are open, when not searching
   let dmSearched = false; // whether the lists on the page are search results
 
-  const dmQuery = () => $("dmSearch").value.trim();
+  // The Subtitles and the Daemon page show parts of the same data, and share what is searched for.
+  const dmQuery = () => document.querySelector(".dm-search").value.trim();
 
-  function dmSearch() {
+  // The search and the filter of what requires review. Kept here, as it is put back in its section each time that is drawn.
+  const rvBar = $("rvBar");
+  let rvKind = ""; // "movie", "tv" or both
+  const rvQuery = () => rvBar.querySelector("input").value.trim();
+
+  function rvSetKind(button) {
+    rvKind = button.dataset.kind;
+    for (const b of button.parentElement.children) {
+      b.classList.toggle("active", b === button);
+      b.setAttribute("aria-pressed", String(b === button));
+    }
+    dmLoad();
+  }
+
+  function rvPutBack(focused) {
+    const place = $("rvPlace");
+    if (!place) return;
+    place.replaceWith(rvBar);
+    if (!focused) return;
+    const { selectionStart, selectionEnd } = focused;
+    focused.focus({ preventScroll: true });
+    if (focused.matches("input")) focused.setSelectionRange(selectionStart, selectionEnd);
+  }
+
+  /** What is asked of the server: the searches and filters that are filled in. */
+  const dmParams = () => String(new URLSearchParams(Object.entries({ q: dmQuery(), reviewQ: rvQuery(), reviewKind: rvKind }).filter(([, v]) => v)));
+
+  function dmSearch(input) {
+    for (const other of document.querySelectorAll(".dm-search")) if (other !== input) other.value = input.value;
+    dmSearchSoon();
+  }
+
+  function dmSearchSoon() {
     clearTimeout(dmTimer);
     dmTimer = setTimeout(dmLoad, 250);
   }
 
   function dmSetError(message) {
-    $("dmError").hidden = !message;
-    $("dmError").querySelector("span").textContent = message;
+    for (const banner of document.querySelectorAll(".dm-error")) {
+      banner.hidden = !message;
+      banner.querySelector("span").textContent = message;
+    }
   }
 
   function dmOpen() {
     clearTimeout(dmTimer);
     dmLoad();
+    dmUnknownFill(); // it stops when the page is left
   }
 
   async function dmLoad() {
     clearTimeout(dmTimer);
     try {
       const q = dmQuery();
-      const response = await fetch(`/api/daemon?${new URLSearchParams(q ? { q } : {})}`);
+      const reviewed = Boolean(rvQuery() || rvKind); // whether what requires review is narrowed down
+      const params = dmParams();
+      const response = await fetch(`/api/daemon?${params}`);
       if (!response.ok) throw new Error("Unable to read the daemon's status");
       const data = await response.json();
-      if (q !== dmQuery()) return; // typed on meanwhile: that search is on its way
-      dm = { ...data, q };
+      if (params !== dmParams()) return; // typed on meanwhile: that search is on its way
+      dm = { ...data, q, reviewed };
       const state = JSON.stringify(dm);
-      if (state !== dmShown) dmRender();
-      dmShown = state;
+      // Drawing the lists again would close a drop-down someone is choosing from.
+      if (!document.activeElement?.matches(".dm-lists select")) {
+        if (state !== dmShown) dmRender();
+        dmShown = state;
+      }
     } catch (error) {
       dmSetError(error.message);
     }
     clearTimeout(dmTimer);
-    if (!$("page-daemon").hidden) dmTimer = setTimeout(dmLoad, 4000);
+    if (!$("page-daemon").hidden || !$("page-subtitles").hidden) dmTimer = setTimeout(dmLoad, 4000);
   }
 
   async function dmPost(what, body) {
@@ -3888,9 +4248,10 @@
     dmLoad();
   }
 
-  function dmAct(id, action) {
-    if (action === "remove" && !confirm("Delete this subtitle file, and stop looking for this video?")) return;
-    dmPost("job", { id, action });
+  function dmAct(id, action, more = {}) {
+    if (action === "remove" && !confirm("Delete this subtitle file, and stop looking for this video?")) return false;
+    dmPost("job", { id, action, ...more });
+    return true;
   }
 
   const dmWhen = ms => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -3900,6 +4261,17 @@
     const code = j.kind === "tv" && j.season != null ? ` · S${String(j.season).padStart(2, "0")}E${String(j.episode).padStart(2, "0")}` : "";
     return `${j.name || dmFile(j.path)}${j.year ? ` (${j.year})` : ""}${code}`;
   }
+
+  const KEEP = ["keep", "Keep", "These subtitles are fine"];
+  const OTHER = ["another", "Try another", "Delete this subtitle file and download a different one"];
+  const REMOVE = ["remove", "Delete", "Delete this subtitle file and stop looking for this video"];
+  const FITS = ["keep", "Timing is fine", "Keep the file as it is and note that its timing fits"];
+  // In the player, when the version shown isn't the file that is next to the video.
+  const USE_MODIFIED = ["modified", "Use modified", "Replace the subtitle file by this version; a copy of it is kept"];
+  const USE_UNMODIFIED = ["unmodified", "Use unmodified", "Replace the subtitle file by this version, as it was downloaded"];
+  const USE_MANUAL = ["manual", "Use manual", "Move the timing of the subtitle file by this much; a copy of it is kept"];
+  /** What can be decided about a job to check: the daemon's own download, or a file (j.file) that was there already. */
+  const dmReviewActions = j => (j.file ? [FITS] : [KEEP, OTHER, REMOVE]);
 
   /** The buttons and the lines under a job's title, by the list it is in. */
   function dmJob(j, actions) {
@@ -3917,8 +4289,140 @@
         ${line([j.progress, j.state === "waiting" ? j.note : "", due].filter(Boolean).join(" · "))}
         ${line(j.error, "warn")}
       </div>
-      <div class="btns">${actions.map(([action, label, title]) =>
+      <div class="btns">${j.state === "review" ? `<button class="bk-ghost" title="Play the video with these subtitles" onclick="dmCheck('${j.id}')">▶ Check it</button>` : ""}${actions.map(([action, label, title]) =>
         `<button class="bk-ghost" title="${title}" onclick="dmAct('${j.id}', '${action}')">${label}</button>`).join("")}</div></div>`;
+  }
+
+  /* Subtitles in an unknown language: each video opens to show some of their lines, and to say which language it is. */
+
+  const dmUnknown = new Map(); // video -> { open, loading, saving, subtitles, languages, chosen: { id: code }, error }
+  let dmUnknownNote = ""; // what was set last
+
+  const dmUnknownItem = file => `<details class="file unk" data-path="${escapeHtml(file)}" ${dmUnknown.get(file)?.open ? "open" : ""} ontoggle="dmUnknownToggle(this)">
+      <summary>${escapeHtml(file)} <span class="share muted">${dmUnknownShare(file)}</span></summary><div>${dmUnknownBody(file)}</div></details>`;
+
+  const dmPercent = share => `${(share * 100).toFixed(1)}%`;
+
+  /** On a video's line: how much of its subtitles is everyday English words, which is what the detector goes by. */
+  function dmUnknownShare(file) {
+    const u = dmUnknown.get(file);
+    if (u?.loading) return "· …";
+    if (!u?.subtitles?.length) return "";
+    const shares = u.subtitles.map(s => (s.lines ? dmPercent(s.share) : "pictures"));
+    return `· ${shares.join(", ")}${u.subtitles.some(s => s.lines) ? " English words" : ""}`;
+  }
+
+  /** Read those on the page that weren't yet, one at a time, for their percentages. */
+  let dmUnknownFilling = false;
+  async function dmUnknownFill() {
+    if (dmUnknownFilling) return;
+    dmUnknownFilling = true;
+    const next = () => ($("page-subtitles").hidden ? null : [...document.querySelectorAll('.dm-lists details[data-key="unknown"][open] .unk')]
+      .map(d => d.dataset.path).find(f => !dmUnknown.get(f)?.subtitles && !dmUnknown.get(f)?.loading && !dmUnknown.get(f)?.error));
+    for (let file = next(); file; file = next()) await dmUnknownLoad(file);
+    dmUnknownFilling = false;
+  }
+
+  function dmUnknownBody(file) {
+    const u = dmUnknown.get(file);
+    if (!u) return "";
+    const error = u.error ? `<p class="error" role="alert">${escapeHtml(u.error)}</p>` : "";
+    if (u.loading) return `<p class="muted">Reading the subtitles…</p>`;
+    if (!u.subtitles) return error;
+    const languages = u.languages.map(code => [code, languageName(code)])
+      .sort((a, b) => (b[0] === "eng") - (a[0] === "eng") || a[1].localeCompare(b[1]));
+    return (u.subtitles.map((s, i) => {
+      const chosen = u.chosen[s.id] || "";
+      const lines = s.lines?.length ? `<div class="lines" dir="auto">${escapeHtml(s.lines.join("\n"))}</div>`
+        : `<p class="muted">${s.lines ? "There is no text in it." : "These are pictures, so there is no text to show."}</p>`;
+      return `<div class="sub"><strong>${escapeHtml(s.name)}</strong>
+        ${s.lines ? `<span class="share muted" title="English dialogue has about 30%, other languages under 5%">${dmPercent(s.share)} of ${bkPlural(s.words, "word")} are everyday English ones (English from ${dmPercent(u.threshold)})</span>` : ""}${lines}
+        <div class="set"><select data-i="${i}" aria-label="Language of ${escapeHtml(s.name)}" onchange="dmUnknownChoose(this)" ${u.saving ? "disabled" : ""}>
+          <option value="">Choose its language…</option>
+          ${languages.map(([code, name]) => `<option value="${code}"${code === chosen ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>
+        <button class="bk-ghost" data-i="${i}" onclick="dmUnknownSet(this)" ${chosen && !u.saving ? "" : "disabled"}>${u.saving === s.id && !u.deleting ? "Setting…" : "Set language"}</button>
+        ${s.id.startsWith("file:")
+          ? `<button class="bk-ghost" data-i="${i}" title="Delete this subtitle file" onclick="dmUnknownDelete(this)" ${u.saving ? "disabled" : ""}>${u.saving === s.id && u.deleting ? "Deleting…" : "Delete"}</button>`
+          : `<small class="muted">Part of the video file, so it can't be deleted on its own</small>`}</div></div>`;
+    }).join("") || `<p class="muted">${u.gone ? "Its subtitles say their language by now, so it is taken off this list." : "This kind of video can't hold the language of its subtitles."}</p>`) + error;
+  }
+
+  function dmUnknownDraw(file) {
+    const item = [...document.querySelectorAll(".dm-lists .unk")].find(d => d.dataset.path === file);
+    if (!item) return;
+    item.querySelector("summary .share").textContent = dmUnknownShare(file);
+    item.querySelector("div").innerHTML = dmUnknownBody(file);
+  }
+
+  function dmUnknownToggle(item) {
+    const file = item.dataset.path;
+    const u = dmUnknown.get(file) || {};
+    u.open = item.open;
+    dmUnknown.set(file, u);
+    if (u.open && !u.subtitles && !u.loading && !u.error) dmUnknownLoad(file);
+    else if (!u.open) u.error = ""; // opening it again tries again
+  }
+
+  async function dmUnknownLoad(file) {
+    const u = dmUnknown.get(file) || {};
+    dmUnknown.set(file, u);
+    Object.assign(u, { loading: true, error: "", subtitles: null, chosen: {} });
+    dmUnknownDraw(file);
+    try {
+      const response = await fetch(`/api/daemon/unknown?${new URLSearchParams({ path: file })}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to read the subtitles");
+      Object.assign(u, data);
+    } catch (error) {
+      u.error = error.message;
+    }
+    u.loading = false;
+    dmUnknownDraw(file);
+  }
+
+  function dmUnknownChoose(select) {
+    const u = dmUnknown.get(select.closest(".unk").dataset.path);
+    u.chosen[u.subtitles[select.dataset.i].id] = select.value;
+    select.parentElement.querySelector("button").disabled = !select.value;
+  }
+
+  function dmUnknownSet(button) {
+    const { id } = dmUnknownOf(button);
+    const language = dmUnknown.get(button.closest(".unk").dataset.path).chosen[id];
+    dmUnknownChange(button, "POST", { language }, `is now marked as ${languageName(language)}`);
+  }
+
+  function dmUnknownDelete(button) {
+    const { name } = dmUnknownOf(button);
+    if (confirm(`Delete this subtitle file?\n\n${name}\n\nIt can't be undone. If the video has no English subtitles then, the next search for missing ones includes it.`)) {
+      dmUnknownChange(button, "DELETE", {}, "was deleted");
+    }
+  }
+
+  /** The subtitles a button is about. */
+  const dmUnknownOf = button => dmUnknown.get(button.closest(".unk").dataset.path).subtitles[button.dataset.i];
+
+  async function dmUnknownChange(button, method, body, done) {
+    const file = button.closest(".unk").dataset.path;
+    const u = dmUnknown.get(file);
+    const { id, name } = dmUnknownOf(button);
+    Object.assign(u, { saving: id, deleting: method === "DELETE", error: "" });
+    dmUnknownDraw(file);
+    try {
+      const response = await fetch("/api/daemon/unknown", {
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: file, id, ...body })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "That didn't work");
+      dmUnknownNote = `${dmFile(file)}: ${name} ${done}.`;
+      u.saving = null;
+      if (data.left) await dmUnknownLoad(file);
+      else dmUnknown.delete(file);
+    } catch (error) {
+      Object.assign(u, { saving: null, error: error.message });
+      dmUnknownDraw(file);
+    }
+    dmLoad();
   }
 
   function dmRender() {
@@ -3941,53 +4445,73 @@
       (dm.reanalysis ? row("Re-Analyse", `${raLabel(dm.reanalysis.library)}: ${dm.reanalysis.done} of ${dm.reanalysis.total}`) : "") +
       row("Downloads left today", dm.remaining == null ? "Not known yet" : dm.more ? `${dm.remaining}, plus unused API keys` : dm.remaining) +
       (result ? row("Last looked", `${dmWhen(result.at)} · ${result.missing} of ${result.videos} videos without English subtitles`) : "") +
-      (result?.unmatched ? row("Left out", `${bkPlural(result.unmatched, "title")} without a sure match`) : "") +
       (dm.configured ? "" : `<div class="bk-banner warn"><span>To download subtitles, add OPENSUBTITLES_API_KEY to .env and start the container again.</span></div>`) +
       (blocked ? `<div class="bk-banner warn"><span>${escapeHtml(blocked.reason)}</span></div>` : "") +
       (scan?.error ? `<div class="bk-banner err"><span>The last search of the libraries failed: ${escapeHtml(scan.error)}</span></div>` : "");
 
-    const KEEP = ["keep", "Keep", "These subtitles are fine"];
-    const OTHER = ["another", "Try another", "Delete this subtitle file and download a different one"];
-    const REMOVE = ["remove", "Delete", "Delete this subtitle file and stop looking for this video"];
     const RETRY = ["retry", "Try now", "Look for subtitles as soon as possible, without waiting for the end of the day"];
     const SKIP = ["skip", "Skip", "Stop looking for this video"];
     // Which lists were opened or closed by hand stay that way.
     // A search opens every list it finds something in, and puts them back afterwards.
-    const now = Object.fromEntries([...document.querySelectorAll("#dmLists details")].map(d => [d.dataset.key, d.open]));
+    const now = Object.fromEntries([...document.querySelectorAll(".dm-lists details[data-key]")].map(d => [d.dataset.key, d.open]));
     if (!dmSearched) dmSections = { ...dmSections, ...now };
     const was = !dm.q ? dmSections : dmSearched ? now : {};
     dmSearched = Boolean(dm.q);
-    const section = (key, label, total, body, open, hidden) => (total
-      ? `<details class="panel" data-key="${key}" ${was[key] ?? (open || dmSearched) ? "open" : ""}><summary>${label} <span class="muted">${total}</span></summary>${body}
-          ${hidden > 0 ? `<p class="muted more">and ${hidden} more</p>` : ""}</details>`
+    // Sections stay when they are empty, except in a search.
+    const section = (key, label, total, body, open = false, keep = !dm.q) => (total || keep
+      ? `<details class="panel" data-key="${key}" ${was[key] ?? (open || dmSearched) ? "open" : ""} ontoggle="dmUnknownFill()"><summary>${label} <span class="muted">${total}</span></summary>${
+        total ? body : body + `<p class="muted more">${key === "toReview" && dm.reviewed ? "Nothing matches." : "Nothing here."}</p>`}</details>`
       : "");
-    const jobs = (key, label, actions, open = false) =>
-      section(key, label, dm[key].total, dm[key].jobs.map(j => dmJob(j, actions)).join(""), open, dm[key].total - dm[key].jobs.length);
-    const files = (key, label, list = []) =>
-      section(key, label, list.length, list.slice(0, 200).map(f => `<div class="file">${escapeHtml(f)}</div>`).join(""), false, list.length - 200);
+    const more = hidden => (hidden > 0 ? `<p class="muted more">and ${hidden} more</p>` : "");
+    const note = text => (text && !dm.q ? `<p class="muted more">${escapeHtml(text)}</p>` : "");
+    // The lists in a section: { total, html }, with a heading when it has several.
+    const group = (label, total, html) => ({ total, html: total ? (label ? `<h3>${label} <span class="muted">${total}</span></h3>` : "") + html : "" });
+    const jobs = (key, label, actions) =>
+      group(label, dm[key].total, dm[key].jobs.map(j => dmJob(j, actions)).join("") + more(dm[key].total - dm[key].jobs.length));
+    const files = (label, list = [], item = f => `<div class="file">${escapeHtml(f)}</div>`) =>
+      group(label, list.length, list.slice(0, 200).map(item).join("") + more(list.length - 200));
+    const groups = (key, label, list, { open, before = "", keep } = {}) =>
+      section(key, label, list.reduce((n, g) => n + g.total, 0), before + list.map(g => g.html).join(""), open, keep);
+    const nothing = dm.q ? '<p class="muted">Nothing matches.</p>' : "";
 
-    const FITS = ["keep", "Timing is fine", "Keep the file as it is and note that its timing fits"];
     const FIT_NOW = ["retry", "Try now", "Fit its timing next"];
     const FIT_SKIP = ["skip", "Skip", "Take it off the list, until the next Re-Analyse of subtitles"];
 
+    const focused = rvBar.contains(document.activeElement) ? document.activeElement : null;
+    $("sbLists").innerHTML =
+      groups("missing", "Missing Subtitles", [
+        jobs("failed", "Download failed", [RETRY, SKIP]),
+        jobs("notFound", "None found yet", [RETRY, SKIP]),
+        files("Episode number not clear, so they can't be looked up", result?.skipped)
+      ], {
+        open: dm.failed.total > 0,
+        before: note(dm.next.total && `${bkPlural(dm.next.total, "more video")} waiting to be looked up: see Up Next on the Daemon page.`) +
+          note(result?.unmatched && `${bkPlural(result.unmatched, "title")} left out, without a sure match.`)
+      }) +
+      groups("toReview", "Requires Review", [
+        jobs("review", "Downloaded subtitles to check", [KEEP, OTHER, REMOVE]),
+        jobs("syncReview", "Timing to check: not changed, as the result looked wrong", [FITS]),
+        jobs("syncFailed", "Timing could not be checked", [FIT_NOW, FIT_SKIP])
+      ], { open: true, before: '<div id="rvPlace"></div>', keep: !dm.q || dm.reviewed }) +
+      groups("unknown", "Has subtitles in an unknown language", [files("", result?.unknown, dmUnknownItem)], {
+        before: dmUnknownNote ? `<p class="muted" role="status">${escapeHtml(dmUnknownNote)}</p>` : ""
+      }) +
+      groups("added", "Added", [
+        jobs("done", "Downloaded", [OTHER, REMOVE]),
+        jobs("syncDone", "Timing checked", []),
+        files("Taken to be English and renamed", result?.renamed),
+        files("Inside the video, now marked as English", result?.labelled)
+      ]) || nothing;
+
+    rvPutBack(focused);
+
     $("dmLists").innerHTML =
-      jobs("review", "Check these", [KEEP, OTHER, REMOVE], true) +
-      jobs("syncReview", "Check the timing: not changed, as the result looked wrong", [FITS], true) +
-      jobs("failed", "Failed", [RETRY, SKIP], true) +
-      jobs("syncFailed", "Timing could not be checked", [FIT_NOW, FIT_SKIP], true) +
-      jobs("next", "Up next", [RETRY, SKIP], true) +
-      jobs("syncNext", "Timing to be fitted", [FIT_NOW, FIT_SKIP]) +
-      jobs("done", "Added", [OTHER, REMOVE]) +
-      jobs("syncDone", "Timing checked", []) +
-      jobs("notFound", "None found yet", [RETRY, SKIP]) +
-      files("renamed", "Taken to be English and renamed", result?.renamed) +
-      files("labelled", "English subtitles inside the video, now marked as English", result?.labelled) +
-      files("unknown", "Has subtitles in an unknown language", result?.unknown) +
-      files("skipped", "Episode number not clear", result?.skipped) ||
-      `<p class="muted">${dm.q ? "Nothing in the queue matches." : "Nothing here yet."}</p>`;
+      groups("next", "Up Next: Fetch Subtitles", [jobs("next", "", [RETRY, SKIP])], { open: true }) +
+      groups("syncNext", "Up Next: Check Timing", [jobs("syncNext", "", [FIT_NOW, FIT_SKIP])]) || nothing;
 
     loadFacts(["review", "failed", "next", "done", "notFound", "syncReview", "syncFailed", "syncNext", "syncDone"].flatMap(k => dm[k].jobs)
       .filter(j => j.tmdbId).map(j => `${j.kind || "movie"}:${j.tmdbId}`), dmRender);
+    dmUnknownFill();
   }
 
   /* ---------- Misc ---------- */

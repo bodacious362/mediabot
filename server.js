@@ -18,14 +18,18 @@ import {
   isManualKids, kidFriendlyValue, kidsOf, parseKidFriendly
 } from "./lib/kids.js";
 import { conflictingTitle, episodeCode, guessShowFolder, parseEpisode, seasonOfFolderName, showNamesForFiles } from "./lib/tv.js";
+import { checkInfoYaml, tidyInfoYaml } from "./lib/info-check.js";
 import { folderSize, infoYamlChanges, readInfoYaml, reviewFolder, reviewLibrary, updateInfoYaml } from "./lib/review.js";
 import { infoDate } from "./lib/info-yaml.js";
 import { lowestQuality, updateShowQuality } from "./lib/show-quality.js";
+import { REVIEW_STATUSES, matchingFor, reviewStatus } from "./lib/matching.js";
 import { findSubtitles, matchPercent, ownsFolder, planInfo } from "./lib/sidecars.js";
-import { applyFix, folderClash, libraryRelative, mergeFolders, mergeInto, mergeLeftovers, moveFolder } from "./lib/relocate.js";
+import { applyFix, folderClash, libraryRelative, mergeFolders, mergeInto, mergeLeftovers, moveFolder, splitVideos } from "./lib/relocate.js";
 import { createBackupRouter } from "./lib/backup.js";
 import { subtitleFetch } from "./lib/daemon/jobs/subtitle-fetch.js";
 import { canFetch, subtitleScan } from "./lib/daemon/jobs/subtitle-scan.js";
+import { subtitleSync } from "./lib/daemon/jobs/subtitle-sync.js";
+import { Reanalysis } from "./lib/daemon/reanalysis.js";
 import { Limits } from "./lib/daemon/limits.js";
 import { BusyError, PathLocks } from "./lib/daemon/locks.js";
 import { JobQueue } from "./lib/daemon/queue.js";
@@ -627,7 +631,7 @@ const MEDIA_BINDINGS = /\b(vf|hd|vc|ac|channels)\b/;
  */
 async function episodeForPlan(show, entry, language, signal, cache) {
   // The season found at scan time covers files that only have an episode number.
-  const parsed = parseEpisode(entry.path, { season: entry.episode?.season ?? null });
+  const parsed = parseEpisode(entry.path, { season: entry.episode?.season ?? entry.forceSeason ?? null });
   if (!parsed) return { skip: "no season/episode number in the name" };
   // A season picked by hand wins over the one in the name (Review: "Season" override).
   if (entry.forceSeason != null) parsed.season = entry.forceSeason;
@@ -770,7 +774,7 @@ async function buildPlan(config, roots, { stream, signal }) {
           to,
           root,
           owned,
-          confidence: entry.status === STATUS.ANSWERED ? "confirmed" : "auto",
+          manual: entry.status === STATUS.ANSWERED,
           kidFriendly: movie.certifications ? isKidsMovie(movie, kidsMovieRatings) : null,
           // The "match NN%" the question showed for this film; worked out again for older entries.
           percent: matchPercent(
@@ -1241,6 +1245,44 @@ async function reviewTarget({ dir, folder }, { allowLoose = false } = {}) {
 }
 
 /**
+ * The video file `file` (relative) in a title's folder, to be matched on its own, as
+ * { path, sub, only }. only: it is the one video there, so it is the title itself.
+ */
+async function videoInTitle(folderPath, file) {
+  const full = path.resolve(folderPath, String(file));
+  const outside = () => new Error("That is outside this title's folder");
+  if (!full.startsWith(folderPath + path.sep)) throw outside();
+  if (!isVideo(full) || !(await fs.lstat(full).catch(() => null))?.isFile()) throw new Error(`Not a video file: ${full}`);
+  // No symlinked folder on the way may lead elsewhere.
+  const [root, parent] = await Promise.all([fs.realpath(folderPath), fs.realpath(path.dirname(full))]);
+  if (parent !== root && !parent.startsWith(root + path.sep)) throw outside();
+  const videos = await listVideoFiles(folderPath, { recursive: true });
+  return { path: full, sub: path.relative(folderPath, full), only: videos.length === 1 && videos[0] === full };
+}
+
+/**
+ * Bring a title's info.yaml up to date after one of its videos was matched as something else and
+ * moved out, and remove the subfolders that left empty (from `emptied` up).
+ */
+async function refreshAfterLeaving(folderPath, kind, emptied) {
+  for (let dir = emptied; dir.startsWith(folderPath + path.sep); dir = path.dirname(dir)) {
+    if (!(await fs.rmdir(dir).then(() => true, () => false))) break; // not empty
+  }
+  if (kind === "tv") return rescanShow(folderPath);
+  try {
+    const info = await readInfoYaml(folderPath);
+    const { mainVideo, videos } = await reviewFolder(path.dirname(folderPath), path.basename(folderPath), { sizes: false });
+    if (!info || !mainVideo) return;
+    const main = path.join(folderPath, mainVideo);
+    const { info: probe, broken } = await probeFile(main);
+    await updateInfoYaml(folderPath, await fileFields(folderPath, main, probe, { broken, info }), { careful: true });
+    await recordEnglish(main, { alone: videos === 1 });
+  } catch (error) {
+    console.warn(`[review] could not update the info.yaml of ${folderPath}: ${error.message}`);
+  }
+}
+
+/**
  * Give a loose video file a folder of its own, next to it, with the subtitles named after it,
  * so it can be moved like any title. Returns { folder, restore }: restore() puts back whatever
  * is still in that folder (the match didn't go through) and removes it.
@@ -1275,7 +1317,7 @@ async function wrapLooseFile(filePath) {
 /**
  * Look a library folder up again, as a movie and as a TV show. The names come
  * from the folder, its video files, and the original release name recorded in
- * info.yaml (often the most telling).
+ * info.yaml (often the most telling). With ?file=, only that video file in it is looked up, by its own name.
  */
 app.get("/api/review/rematch", async (req, res) => {
   if (!tmdb.configured) return res.status(400).json({ error: "No TheMovieDB API key (TMDB_API_KEY)." });
@@ -1283,7 +1325,11 @@ app.get("/api/review/rematch", async (req, res) => {
   req.on("close", () => controller.abort());
   const { signal } = controller;
   try {
-    const { dir, folderPath, loose } = await reviewTarget(req.query, { allowLoose: true });
+    const target = await reviewTarget(req.query, { allowLoose: true });
+    const { dir } = target;
+    const file = req.query.file && !target.loose ? await videoInTitle(target.folderPath, req.query.file) : null;
+    const folderPath = file?.path ?? target.folderPath;
+    const loose = target.loose || Boolean(file);
     const title = loose ? baseName(folderPath) : path.basename(folderPath);
     const language = languageCode(req.query.language);
     const info = await readInfoYaml(folderPath).catch(() => null);
@@ -1322,10 +1368,10 @@ app.get("/api/review/rematch", async (req, res) => {
 /* ---------- Review: settings and library overview ---------- */
 
 const REVIEW_LOCATIONS = [
-  { key: "movies", label: "Movies", kind: "movie", kids: false, dirKey: "moviesDir" },
-  { key: "kidsMovies", label: "Kids Movies", kind: "movie", kids: true, dirKey: "kidsMoviesDir" },
-  { key: "tv", label: "TV Shows", kind: "tv", kids: false, dirKey: "tvDir" },
-  { key: "kidsTv", label: "Kids TV Shows", kind: "tv", kids: true, dirKey: "kidsTvDir" }
+  { key: "movies", label: "Movies (adults)", kind: "movie", kids: false, dirKey: "moviesDir" },
+  { key: "kidsMovies", label: "Movies (kids)", kind: "movie", kids: true, dirKey: "kidsMoviesDir" },
+  { key: "tv", label: "TV (adults)", kind: "tv", kids: false, dirKey: "tvDir" },
+  { key: "kidsTv", label: "TV (kids)", kind: "tv", kids: true, dirKey: "kidsTvDir" }
 ];
 
 const getReviewSettings = () => ({ ...REVIEW_DEFAULTS, ...reviewSettings.data });
@@ -1599,136 +1645,254 @@ app.get("/api/review/files", async (req, res) => {
   }
 });
 
-/* ---------- Review: reanalyse with the current matching rules ---------- */
+/* ---------- Review: reanalyse ---------- */
+
+/** Start Re-Analyse of a library ("movies", "tv" or "all"). It runs here, whether or not the page stays open. */
+app.post("/api/review/reanalysis", async (req, res) => {
+  try {
+    const { library, matching, subtitles, keepConfirmed, language } = req.body || {};
+    if (!["all", "movies", "tv"].includes(library)) throw new Error("Unknown library");
+    if (matching && !tmdb.configured) throw new Error("No TheMovieDB API key (TMDB_API_KEY).");
+    await reanalysis.start(library, {
+      matching: Boolean(matching), subtitles: Boolean(subtitles), keepConfirmed: keepConfirmed !== false, language: String(language || "English")
+    });
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+/** How it is going, and what was found since the answer with this ?since= token (see Reanalysis.status). */
+app.get("/api/review/reanalysis", (req, res) => {
+  res.json(reanalysis.status(req.query.since));
+});
+
+app.post("/api/review/reanalysis/stop", async (req, res) => {
+  await reanalysis.stop();
+  res.json({ ok: true });
+});
+
+/** Throw away what was found in a library. */
+app.post("/api/review/reanalysis/clear", async (req, res) => {
+  try {
+    await reanalysis.clear(String(req.body?.library || ""));
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+/** The titles of a library ("movies", "tv" or "all"), for Re-Analyse. */
+async function reanalysisTitles(library) {
+  const settings = getReviewSettings();
+  const locations = REVIEW_LOCATIONS
+    .map(l => ({ kind: l.kind, library: l.kind === "tv" ? "tv" : "movies", dir: settings[l.dirKey] }))
+    .filter(l => l.dir && (library === "all" || l.library === library));
+  const lists = await Promise.all(locations.map(async l => {
+    // One folder that can't be read doesn't keep the others from being done.
+    const { dir, movies } = await reviewLibrary(l.dir, { sizes: false }).catch(() => ({ movies: [] }));
+    return movies.map(m => ({ dir, folder: m.folder, kind: l.kind, library: l.library }));
+  }));
+  return lists.flat();
+}
+
+/** Once a request that moves, deletes or matches a title went through, what Re-Analyse found out about it no longer counts. */
+function forgetReanalysis(req, res) {
+  const { dir, folder, dryRun } = req.body || {};
+  if (dryRun || !dir || !folder) return;
+  res.on("finish", () => {
+    if (res.statusCode === 200) reanalysis.forget(path.join(path.resolve(String(dir)), String(folder)));
+  });
+}
 
 /**
- * Look a title's folder up again the way a new scan would, and say whether the
- * current rules would pick the match recorded in its info.yaml:
+ * Re-Analyse one title. Always the basics: is its info.yaml all right, are the video files,
+ * and are the details info.yaml keeps up to date. With `matching` also its match, and with
+ * `subtitles` its subtitles.
+ */
+async function reanalyseTitle(target, { matching, subtitles, keepConfirmed, ...options }, signal) {
+  const { dir, folder, folderPath, loose } = await reviewTarget(target, { allowLoose: true });
+  const language = languageCode(options.language);
+  // An info.yaml with something in it that would be lost is left as it is.
+  const check = await checkInfoYaml(folderPath);
+  const info = await readInfoYaml(folderPath).catch(() => null);
+  const kind = info?.type === "tv" || (!info?.type && target.kind === "tv") ? "tv" : "movie";
+  const title = {
+    dir, folder, folderPath, loose, info, kind, language, signal,
+    videos: await videosBySize(folderPath, kind, signal),
+    writable: check.writable
+  };
+  // The movie itself; a show's are all read for its lowest quality one.
+  title.file = kind === "movie" && title.videos.length ? await probeFile(title.videos[0]) : { info: {}, broken: false };
+  signal.throwIfAborted();
+
+  const basic = await reanalyseBasics(title);
+  const { updated: rematched, ...match } = matching ? await reanalyseMatch(title, { keepConfirmed }) : {};
+  if (match.verdict === "agrees") delete match.candidates; // only needed to pick another one
+  const updated = { ...basic.updated, ...rematched };
+  const found = subtitles ? await reanalyseSubtitles(title) : undefined;
+  const changed = Object.keys(updated).length > 0;
+  return {
+    folder,
+    kind,
+    ...match,
+    problems: check.writable ? (await checkInfoYaml(folderPath)).problems : check.problems, // some may be put right by now
+    subtitles: found,
+    updated: changed ? updated : null,
+    updateError: basic.error,
+    row: changed || found ? await reviewFolder(dir, folder) : undefined
+  };
+}
+
+/** A title's video files: a movie's largest first, a show's in name order. */
+async function videosBySize(folderPath, kind, signal) {
+  const videos = await listVideoFiles(folderPath, { recursive: true, signal });
+  if (kind === "tv") return videos;
+  const sized = await Promise.all(videos.map(async v => ({ v, size: (await fs.stat(v).catch(() => null))?.size || 0 })));
+  return sized.sort((a, b) => b.size - a.size).map(s => s.v);
+}
+
+/**
+ * Re-Analyse, the basics: the quality of the video files, the details from TheMovieDB (the
+ * match itself stays) and the layout of info.yaml: { updated, error }, updated being what
+ * changed (see infoYamlChanges).
+ */
+async function reanalyseBasics({ folderPath, loose, info, kind, language, signal, videos, file, writable }) {
+  const updated = {};
+  let error;
+  if (loose || !writable) return { updated };
+  if (kind === "tv") {
+    // With or without a match.
+    try {
+      Object.assign(updated, await updateShowQuality(folderPath, { signal }));
+    } catch (err) {
+      if (signal.aborted) throw err;
+      error = `Could not save the video quality: ${err.message}`;
+    }
+  }
+  if (!info) return { updated, error };
+  try {
+    const values = {};
+    const id = Number(info.the_movie_db?.id) || null;
+    if (id && tmdb.configured) {
+      try {
+        const matchedAs = info.type === "tv" ? "tv" : "movie"; // only TV matches have a type
+        const details = matchedAs === "tv" ? await tmdb.tvShow(id, { language, signal }) : await tmdb.movie(id, { language, signal });
+        Object.assign(values, infoFields(details, matchedAs, getReviewSettings(), {
+          hadType: Boolean(info.type),
+          kidFriendly: parseKidFriendly(info.kid_friendly)
+        }));
+      } catch (err) {
+        if (signal.aborted) throw err;
+        error = `Could not get its details from TheMovieDB: ${err.message}`; // the rest can still be checked
+      }
+    }
+    // Matched before matched_on was recorded: dated from now on.
+    if (id && !info.matching?.matched_on) values.matching = { matched_on: infoDate() };
+    if (kind === "movie" && videos.length) Object.assign(values, await fileFields(folderPath, videos[0], file.info, { broken: file.broken, info }));
+    const changes = await infoYamlChanges(folderPath, values);
+    if (Object.keys(changes).length) {
+      await updateInfoYaml(folderPath, values);
+      Object.assign(updated, changes);
+    } else if (await tidyInfoYaml(folderPath)) updated.layout = { from: "not the usual one", to: "put in order" };
+  } catch (err) {
+    if (signal.aborted) throw err;
+    error = `Could not update info.yaml: ${err.message}`;
+  }
+  return { updated, error };
+}
+
+/**
+ * Re-Analyse, the match: look a title's folder up again the way a new scan would, and say
+ * whether the current rules would pick the match recorded in its info.yaml:
  *   agrees    - they would pick the same title
  *   differs   - they would pick a different title
  *   unsure    - they would not pick anything without asking (the recorded one is among the options)
  *   notfound  - the recorded title is not among the options at all
+ * Unless keepConfirmed is off, a title someone confirmed stays confirmed.
  */
-app.get("/api/review/reanalyse", async (req, res) => {
-  if (!tmdb.configured) return res.status(400).json({ error: "No TheMovieDB API key (TMDB_API_KEY)." });
-  const controller = new AbortController();
-  res.on("close", () => {
-    if (!res.writableFinished) controller.abort();
-  });
-  const { signal } = controller;
-  try {
-    const { dir, folder, folderPath, loose } = await reviewTarget(req.query, { allowLoose: true });
-    const title = loose ? baseName(folder) : folder;
-    const language = languageCode(req.query.language);
-    const strict = req.query.strict === "1";
-    // Unless told otherwise, a title someone confirmed keeps its confidence.
-    const keepConfirmed = req.query.keepConfirmed !== "0";
-    const info = await readInfoYaml(folderPath).catch(() => null);
-    const kind = info?.type === "tv" || (!info?.type && req.query.kind === "tv") ? "tv" : "movie";
-    const videos = (await listVideoFiles(folderPath, { recursive: true, signal })).slice(0, 300);
-    const roots = [dir];
-
-    let lead;
-    let names;
-    if (kind === "movie") {
-      const sized = await Promise.all(videos.map(async v => ({ v, size: (await fs.stat(v).catch(() => null))?.size || 0 })));
-      sized.sort((a, b) => b.size - a.size);
-      lead = sized[0]?.v || path.join(folderPath, `${title}.mkv`);
-      names = [];
-      if (info?.original_file?.name) names.push(baseName(info.original_file.name));
-      if (info?.original_file?.folder) names.push(info.original_file.folder);
-      names.push(title);
-      if (sized[0]) names.push(baseName(sized[0].v));
-    } else {
-      lead = videos[0] || path.join(folderPath, `${title}.mkv`);
-      names = videos.length ? showNamesForFiles(videos, roots) : [];
-      if (!names.length) names.push(title);
-    }
-
-    const [{ info: file, broken }, result] = await Promise.all([
-      kind === "movie" && videos.length ? probeFile(lead) : { info: {}, broken: false },
-      lookUp(lead, { language, roots, signal, kind, names: [...new Set(names)] })
-    ]);
-    const candidates = result.candidates.slice(0, 8).map(c => ({ ...c, kind }));
-    // The original release name carries the year the first match was made with.
-    const yearSource = info?.original_file?.name ? path.join(folderPath, info.original_file.name) : lead;
-    const auto = autoChoice(yearSource, candidates, file, { strict });
-
-    const recordedId = Number(info?.the_movie_db?.id) || null;
-    const recordedKind = info?.type === "tv" ? "tv" : "movie";
-
-    // With a the_movie_db.id, fill in missing or outdated details from TheMovieDB (the match itself stays).
-    let updated = null;
-    let updateError;
-    // A show's lowest quality file, with or without a match.
-    if (kind === "tv" && !loose) {
-      try {
-        updated = await updateShowQuality(folderPath, { signal });
-      } catch (error) {
-        if (signal.aborted) throw error;
-        updateError = `Could not save the video quality: ${error.message}`;
-      }
-    }
-    if (recordedId) {
-      try {
-        const details = recordedKind === "tv"
-          ? await tmdb.tvShow(recordedId, { language, signal })
-          : await tmdb.movie(recordedId, { language, signal });
-        const values = infoFields(details, recordedKind, getReviewSettings(), {
-          hadType: Boolean(info?.type),
-          kidFriendly: parseKidFriendly(info?.kid_friendly)
-        });
-        if (recordedKind === "movie" && videos.length) Object.assign(values, await fileFields(folderPath, lead, file, { broken, info }));
-        // Matched before matched_on was recorded: dated from now on.
-        if (!info?.matched_on) values.matched_on = infoDate();
-        const changes = await infoYamlChanges(folderPath, values);
-        if (Object.keys(changes).length) {
-          await updateInfoYaml(folderPath, values);
-          updated = { ...(updated || {}), ...changes };
-        }
-      } catch (error) {
-        if (signal.aborted) throw error;
-        updateError = `Could not update info.yaml: ${error.message}`;
-      }
-    }
-    const sameAsRecorded = c => c.id === recordedId && c.kind === recordedKind;
-    let verdict;
-    if (auto && recordedId) verdict = sameAsRecorded(auto.choice) ? "agrees" : "differs";
-    else if (recordedId) verdict = candidates.some(sameAsRecorded) ? "unsure" : "notfound";
-    else verdict = auto ? "differs" : "notfound";
-
-    // A match the current rules would have asked about needs a look: confidence: review.
-    // Mismatch titles keep theirs (already flagged); confirmed ones too unless keepConfirmed is off.
-    const confidence = String(info?.confidence || "").trim().toLowerCase();
-    if (verdict === "unsure" && (confidence === "auto" || (confidence === "confirmed" && !keepConfirmed))) {
-      await updateInfoYaml(folderPath, { confidence: "review" });
-      updated = { ...(updated || {}), confidence: { from: confidence, to: "review" } };
-    }
-
-    res.json({
-      folder,
-      kind,
-      verdict,
-      recorded: recordedId ? { id: recordedId, kind: recordedKind, name: info?.name || null, year: Number(info?.year) || null } : null,
-      auto: auto ? { id: auto.choice.id, kind, name: auto.choice.name, year: auto.choice.year ?? null, score: auto.choice.score ?? null, reason: auto.reason } : null,
-      queries: result.queries,
-      guess: result.guess || null,
-      candidates,
-      updated,
-      updateError,
-      row: updated ? await reviewFolder(dir, folder) : undefined,
-      error: result.error || undefined
-    });
-  } catch (error) {
-    if (!signal.aborted) res.status(400).json({ error: error.message });
+async function reanalyseMatch({ dir, folder, folderPath, loose, info, kind, language, signal, videos, file, writable }, { keepConfirmed }) {
+  const title = loose ? baseName(folder) : folder;
+  const roots = [dir];
+  const lead = videos[0] || path.join(folderPath, `${title}.mkv`);
+  let names;
+  if (kind === "movie") {
+    names = [];
+    if (info?.original_file?.name) names.push(baseName(info.original_file.name));
+    if (info?.original_file?.folder) names.push(info.original_file.folder);
+    names.push(title);
+    if (videos[0]) names.push(baseName(videos[0]));
+  } else {
+    names = videos.length ? showNamesForFiles(videos.slice(0, 300), roots) : [];
+    if (!names.length) names.push(title);
   }
-});
 
-/** Set the confidence of several titles in one library (e.g. mark reanalysed ones as mismatch). */
-app.post("/api/review/confidence", async (req, res) => {
+  const result = await lookUp(lead, { language, roots, signal, kind, names: [...new Set(names)] });
+  const candidates = result.candidates.slice(0, 8).map(c => ({ ...c, kind }));
+  // The original release name carries the year the first match was made with.
+  const yearSource = info?.original_file?.name ? path.join(folderPath, info.original_file.name) : lead;
+  const auto = autoChoice(yearSource, candidates, file.info);
+
+  const recordedId = Number(info?.the_movie_db?.id) || null;
+  const recordedKind = info?.type === "tv" ? "tv" : "movie";
+  const sameAsRecorded = c => c.id === recordedId && c.kind === recordedKind;
+  let verdict;
+  if (auto && recordedId) verdict = sameAsRecorded(auto.choice) ? "agrees" : "differs";
+  else if (recordedId) verdict = candidates.some(sameAsRecorded) ? "unsure" : "notfound";
+  else verdict = auto ? "differs" : "notfound";
+
+  // A match the current rules would have asked about needs a look: only suggested from now on.
+  // Mismatch titles keep theirs (already flagged); confirmed ones too unless keepConfirmed is off.
+  let updated = null;
+  const status = reviewStatus(info);
+  if (writable && verdict === "unsure" && (status === "auto" || (status === "confirmed" && !keepConfirmed))) {
+    const values = { matching: matchingFor("review", "Re-Analysis would not pick this match without asking") };
+    updated = await infoYamlChanges(folderPath, values);
+    await updateInfoYaml(folderPath, values);
+  }
+  return {
+    verdict,
+    recorded: recordedId ? { id: recordedId, kind: recordedKind, name: info?.name || null, year: Number(info?.year) || null } : null,
+    auto: auto ? { id: auto.choice.id, kind, name: auto.choice.name, year: auto.choice.year ?? null, score: auto.choice.score ?? null, reason: auto.reason } : null,
+    queries: result.queries,
+    guess: result.guess || null,
+    candidates,
+    error: result.error || undefined,
+    updated
+  };
+}
+
+/**
+ * Re-Analyse, the subtitles: note in info.yaml which there are, and have the daemon fit the timing
+ * of those not checked yet (that can take a while, so it isn't waited for). Missing ones
+ * are queued for download, as every night. Returns how many videos and files of each, or { note }.
+ */
+async function reanalyseSubtitles({ dir, folder, loose, signal, writable }) {
+  if (loose) return { note: "Subtitles not checked: match it first" };
+  if (!writable) return { note: "Subtitles not checked: info.yaml has to be put right first" };
   try {
-    const confidence = String(req.body?.confidence || "");
-    if (!["mismatch", "review", "auto", "confirmed"].includes(confidence)) throw new Error("Invalid confidence");
+    const row = await reviewFolder(dir, folder, { sizes: false });
+    // Without a daemon here, the queue may be another server's: it is left alone.
+    const enqueue = daemon.running;
+    const { jobs, ...counts } = await scanJobs.checkNow(row, { signal, enqueue: enqueue && canFetch(row) });
+    const timing = await syncJobs.plan(row, { signal, enqueue });
+    if (timing.queued) daemon.wake();
+    return { ...counts, missing: jobs.length + counts.skipped, downloads: jobs.length, timing, daemon: enqueue };
+  } catch (error) {
+    signal.throwIfAborted();
+    return { note: `Subtitles could not be checked: ${error.message}` };
+  }
+}
+
+/**
+ * Set the match status (see matching.js) of several titles in one library, e.g. mark reanalysed
+ * ones as mismatch. `reasons`: why they need a look, by folder.
+ */
+app.post("/api/review/match-status", async (req, res) => {
+  try {
+    const status = String(req.body?.status || "");
+    if (!REVIEW_STATUSES.includes(status) || status === "not_categorised") throw new Error("Invalid match status");
+    const reasons = new Map(Object.entries(req.body.reasons || {}));
     const folders = Array.isArray(req.body?.folders) ? req.body.folders.map(String) : [];
     if (!folders.length) throw new Error("No folders given");
     const rows = [];
@@ -1737,7 +1901,7 @@ app.post("/api/review/confidence", async (req, res) => {
       try {
         const { dir, folderPath } = await reviewTarget({ dir: req.body.dir, folder });
         if (!(await readInfoYaml(folderPath))) throw new Error("no info.yaml");
-        await updateInfoYaml(folderPath, { confidence });
+        await updateInfoYaml(folderPath, { matching: matchingFor(status, reasons.has(folder) ? String(reasons.get(folder)).slice(0, 300) : null) });
         rows.push(await reviewFolder(dir, folder));
       } catch (error) {
         failed.push(`${folder}: ${error.message}`);
@@ -1824,6 +1988,7 @@ app.get("/api/review/folder", async (req, res) => {
 
 /** Delete a title's folder and everything in it. Permanent: the page asks for confirmation first. */
 app.delete("/api/review/folder", changesFiles("Deleting a title", async (req, res) => {
+  forgetReanalysis(req, res);
   try {
     if (activeJob?.kind === "execution") throw new Error("A rename is being executed. Wait for it to finish.");
     const { folderPath } = await deletableFolder(req.body || {}, { allowLoose: true });
@@ -1912,7 +2077,7 @@ function checkPath(row, location, settings) {
   const kidsDir = tv ? settings.kidsTvDir : settings.kidsMoviesDir;
   const libraryLabel = kids => REVIEW_LOCATIONS.find(l => l.kind === (tv ? "tv" : "movie") && l.kids === kids).label;
   if (location.kind !== row.kind) {
-    issues.push(`Matched as a ${tv ? "TV show" : "movie"}: belongs in ${libraryLabel(false)}`);
+    issues.push(`Matched as a ${tv ? "TV show" : "movie"}: belongs in ${tv ? "TV" : "Movies"}`);
   } else if (mainDir && kidsDir && (isManualKids(row.kidFriendly) || row.ratings?.length || row.rating)) {
     const kids = effectiveKids(row, settings);
     if (kids !== location.kids) {
@@ -2094,6 +2259,7 @@ async function sameShowAt(row, to) {
 async function applyKids(row, value, move) {
   if (row.kidFriendlyRaw !== value) await updateInfoYaml(row.path, { kid_friendly: value });
   if (!move) return;
+  reanalysis.forget(row.path);
   if (await fs.lstat(move.path).catch(() => null)) {
     if (!(await sameShowAt(row, move.path))) throw new Error(`${move.path} already exists, so it was left where it is`);
     const { done, skipped, removed } = await mergeFolders(row.path, move.path, { isVideo });
@@ -2117,7 +2283,7 @@ async function fillKidFriendly(rows, settings) {
     const value = row.kidFriendly ?? kidFriendlyValue(kidsRated(row, settings));
     if (row.kidFriendlyRaw === value) continue;
     try {
-      await updateInfoYaml(row.path, { kid_friendly: value });
+      await updateInfoYaml(row.path, { kid_friendly: value }, { careful: true });
       Object.assign(row, { kidFriendly: value, kidFriendlyRaw: value });
     } catch (error) {
       console.warn(`[review] could not write kid_friendly to ${row.path}: ${error.message}`);
@@ -2167,7 +2333,7 @@ async function describeCopy(folderPath) {
   let video = null;
   if (main) {
     const probe = await fileInfo(main.v);
-    video = { name: path.relative(folderPath, main.v), size: main.size, ...probe, quality: qualityLabel(probe) };
+    video = { name: path.relative(folderPath, main.v) || path.basename(main.v), path: main.v, size: main.size, ...probe, quality: qualityLabel(probe) };
   }
   return {
     path: folderPath,
@@ -2179,7 +2345,7 @@ async function describeCopy(folderPath) {
       name: info.name || null,
       year: info.year || null,
       tmdbId: Number(info.the_movie_db?.id) || null,
-      confidence: info.confidence || null
+      status: reviewStatus(info)
     }
   };
 }
@@ -2203,8 +2369,10 @@ function reviewDestination(kind, match, settings, kidFriendly = null) {
  * subtitles are renamed. TV: every episode that can be named, with its subtitles;
  * the rest stay where they are inside the show folder. `loose`: folderPath is a
  * video file directly in the library; only its own subtitles go along.
+ * `copies`: the videos directly in a movie's folder when there are several, by relative path, the
+ * largest first. `keepVideo` is the one to name after the movie instead of the largest.
  */
-async function planFix({ folderPath, kind, match, language, signal, season = null, kidFriendly = null, loose = false }) {
+async function planFix({ folderPath, kind, match, language, signal, season = null, kidFriendly = null, loose = false, keepVideo = null }) {
   const settings = getReviewSettings();
   const { root, kids } = reviewDestination(kind, match, settings, kidFriendly);
   const tv = kind === "tv";
@@ -2217,6 +2385,7 @@ async function planFix({ folderPath, kind, match, language, signal, season = nul
   const seasonCounts = new Map(); // TV: season -> episodes (video files) planned in it
   const episodes = []; // TV: the episodes planned, [{ season, episodes }]
   let folderName = null;
+  let copies = [];
 
   const place = (rel, file) => {
     const [first, ...rest] = rel.split("/");
@@ -2236,12 +2405,15 @@ async function planFix({ folderPath, kind, match, language, signal, season = nul
   if (!tv) {
     const sized = await Promise.all(videos.map(async v => ({ v, size: (await fs.stat(v).catch(() => null))?.size || 0 })));
     sized.sort((a, b) => b.size - a.size);
-    const main = sized[0]?.v;
+    const direct = sized.map(s => s.v).filter(v => path.dirname(v) === base);
+    if (!loose && direct.length > 1) copies = direct.map(v => path.relative(base, v));
+    if (keepVideo && !copies.includes(keepVideo)) throw new Error(`${keepVideo} is no longer one of several videos in the folder. Try again.`);
+    const main = keepVideo ? path.join(base, keepVideo) : sized[0]?.v;
     if (main) {
       const file = needsMedia ? await fileInfo(main).catch(() => ({})) : {};
       const inner = place(libraryRelative(format, main, match, file), main);
       if (inner) await addWithSubtitles(main, inner, videos.length === 1);
-      if (sized.length > 1) notes.push(`${sized.length - 1} other video file(s) left with their current names`);
+      if (!copies.length && sized.length > 1) notes.push(`${sized.length - 1} other video file(s) left with their current names`);
     } else {
       notes.push("No video file in the folder");
     }
@@ -2291,7 +2463,7 @@ async function planFix({ folderPath, kind, match, language, signal, season = nul
     if (path.relative(base, from) !== inner) files.push({ from, to: target }); // else already named
   }
   const seasonList = [...seasonCounts].sort((a, b) => a[0] - b[0]).map(([s, episodes]) => ({ season: s, episodes }));
-  return { from: folderPath, base, to, root, kids, folder: folderName, files, all, seasons: seasonList, episodes, notes };
+  return { from: folderPath, base, to, root, kids, folder: folderName, files, all, copies, seasons: seasonList, episodes, notes };
 }
 
 /**
@@ -2322,12 +2494,52 @@ async function planMerge(plan, { loose = false } = {}) {
 const seasonWord = list => (list.length === 1 ? `season ${list[0]}` : `seasons ${list.join(", ")}`);
 
 /**
+ * Set the other videos of a movie's folder aside before its plan is carried out, so that the one to
+ * keep can take their name: { remove, restore }. Either works before and after the folder moved.
+ */
+async function setCopiesAside(plan, keepVideo) {
+  const suffix = `.replaced-${Date.now()}`;
+  const aside = [];
+  const each = async (names, task) => {
+    const folder = (await fs.lstat(plan.from).catch(() => null)) ? plan.from : plan.to;
+    for (const name of names) await task(path.join(folder, name));
+  };
+  const restore = () => each(aside, async file => {
+    if (await fs.lstat(file).catch(() => null)) console.warn(`[review] ${file} is taken: left ${file}${suffix} where it is`);
+    else await fs.rename(file + suffix, file).catch(error => console.warn(`[review] could not put ${file} back: ${error.message}`));
+  });
+  try {
+    await each(plan.copies.filter(name => name !== keepVideo), async file => {
+      await fs.rename(file, file + suffix);
+      aside.push(path.relative(plan.from, file));
+    });
+  } catch (error) {
+    await restore();
+    throw error;
+  }
+  const remove = async () => {
+    await each(aside, file => fs.rm(file + suffix));
+    console.log(`[review] kept ${keepVideo} in ${plan.to}; deleted ${aside.join(", ")}`);
+    return aside;
+  };
+  return { remove, restore };
+}
+
+/**
  * Confirm a picked match: move and rename the folder to where the match belongs
- * (Movies, Kids Movies, TV Shows or Kids TV Shows, by kind and rating), then
- * record it in the folder's info.yaml (confidence: confirmed). With dryRun, only
- * says what would happen.
+ * (movies or TV, adults or kids, by kind and rating), then
+ * record it in the folder's info.yaml (matching: complete, manual). With dryRun, only
+ * says what would happen. A movie folder with several videos ("videos" in the dry run) needs
+ * `keepVideo`: the one to keep, the others being deleted, or "all". With `others: "separate"` the
+ * others are different movies: each gets its own folder in the same library, to be matched there.
+ *
+ * With `file`, a video file in the folder, only that file is matched: it moves out, with the subtitles
+ * named after it, and the folder keeps its match ("source" in the answer is what became of it). When it
+ * is the only video there, the folder goes along as usual. A movie that turns out to be the one the
+ * folder is for is "ownFolder" in the dry run: that is a match for the folder.
  */
 app.post("/api/review/match", changesFiles("Matching a title", async (req, res) => {
+  forgetReanalysis(req, res);
   const controller = new AbortController();
   let wrapped = null; // a loose file being matched: the folder made for it
   // The response's "close" (not the request's: that fires once the body is read) means the browser went away.
@@ -2336,7 +2548,11 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
   });
   try {
     const target = await reviewTarget(req.body || {}, { allowLoose: true });
-    let { folderPath } = target;
+    const inTitle = req.body.file && !target.loose ? await videoInTitle(target.folderPath, req.body.file) : null;
+    const file = inTitle?.only ? null : inTitle; // matched on its own, like a loose file
+    const loose = target.loose || Boolean(file);
+    const source = file?.path ?? target.folderPath; // what is being matched
+    let folderPath = source;
     const kind = req.body.kind === "tv" ? "tv" : "movie";
     const id = Number(req.body.id);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid TheMovieDB id");
@@ -2359,19 +2575,33 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
       : Number(current?.the_movie_db?.id) === id && isManualKids(parseKidFriendly(current?.kid_friendly))
         ? parseKidFriendly(current.kid_friendly) : null;
     const kidsAuto = kind === "tv" ? isKidsShow(match, getReviewSettings().kidsTvRatings) : isKidsMovie(match, getReviewSettings().kidsMovieRatings);
-    if (target.loose && !req.body.dryRun) {
+    // An episode whose name has no season has that of its folder, which it is about to leave.
+    const folderSeason = file && kind === "tv"
+      ? parseFolderEpisodes(await listVideoFiles(target.folderPath, { recursive: true })).get(file.path)?.season ?? seasonOfFolderName(target.folder)
+      : null;
+    if (loose && !req.body.dryRun) {
       wrapped = await wrapLooseFile(folderPath);
       folderPath = wrapped.folder;
     }
+    const keepVideo = kind === "movie" && req.body.keepVideo ? String(req.body.keepVideo) : null;
+    const separate = kind === "movie" && req.body.others === "separate";
+    if (separate && (!keepVideo || keepVideo === "all")) throw new Error("Choose which video file is this movie");
     const plan = await planFix({
-      folderPath, kind, match, language, signal: controller.signal, season, kidFriendly: handKids, loose: target.loose && !wrapped
+      folderPath, kind, match, language, signal: controller.signal, season: season ?? folderSeason, kidFriendly: handKids, loose: loose && !wrapped,
+      keepVideo: keepVideo === "all" ? null : keepVideo
     });
+    // Its own folder can't be replaced by, or merged with, a file that is in it.
+    if (file && (plan.to === target.folderPath || ((await fs.lstat(plan.to).catch(() => null)) && !(await folderClash(target.folderPath, plan.to))))) {
+      if (req.body.dryRun && kind === "movie" && !file.sub.includes("/")) return res.json({ dryRun: true, ownFolder: true });
+      throw new Error(`${file.sub} is already in the folder of ${match.name}. Use Rematch or Fix path on the title itself to rename what is in it.`);
+    }
     const summary = {
+      file: file?.sub ?? null,
       seasons: kind === "tv" ? plan.seasons : undefined,
       season,
-      match: { kind, id: match.id, name: match.name, year: match.year ?? null, rating: match.certification || null, seasons: match.seasons ?? null },
-      from: target.folderPath,
-      loose: target.loose,
+      match: { kind, id: match.id, name: match.name, year: match.year ?? null, rating: match.certification || null, seasons: match.seasons ?? null, facts: choiceOf(match) },
+      from: source,
+      loose,
       to: plan.to,
       kids: plan.kids,
       kidFriendly: handKids ?? kidFriendlyValue(kidsAuto), // what info.yaml gets
@@ -2382,7 +2612,7 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
     const clash = await folderClash(plan.from, plan.to);
     // TV: a folder of one (or a few) seasons going where the show already is gets merged into it,
     // so the seasons already there stay. Only a season that is in both is a clash.
-    const merge = clash && kind === "tv" ? await planMerge(plan, { loose: target.loose }) : null;
+    const merge = clash && kind === "tv" ? await planMerge(plan, { loose }) : null;
     if (merge) {
       // Merging moves every file, also those already named right.
       summary.files = plan.all.map(f => ({ from: path.relative(plan.base, f.from), to: path.relative(plan.to, f.to) }));
@@ -2392,7 +2622,7 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         ...(await mergeLeftovers(plan, { isVideo }))
       };
       // A loose file that can't be named still moves.
-      if (target.loose && !wrapped && !plan.all.length) summary.merge.videosLeft = [target.folder];
+      if (loose && !wrapped && !plan.all.length) summary.merge.videosLeft = [path.basename(source)];
     }
     if (req.body.dryRun) {
       if (clash && (!merge || merge.overlap.length)) {
@@ -2402,10 +2632,25 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         const [incoming, existing] = await Promise.all([describeCopy(plan.from), describeCopy(path.join(plan.to, seasonFolder))]);
         summary.conflict = { incoming, existing, seasons: merge?.overlap };
       }
+      if (plan.copies.length) {
+        summary.videos = await Promise.all(plan.copies.map(async name => {
+          const file = path.join(plan.from, name);
+          const probe = await fileInfo(file).catch(() => ({}));
+          return { name, size: (await fs.stat(file).catch(() => null))?.size || 0, ...probe, quality: qualityLabel(probe) };
+        }));
+      }
       return res.json({ dryRun: true, ...summary });
     }
 
     const settings = getReviewSettings();
+    /** The title the file was in, once the file has left it. */
+    const sourceRow = async () => {
+      if (!file) return undefined;
+      const library = REVIEW_LOCATIONS.find(l => settings[l.dirKey] && path.resolve(settings[l.dirKey]) === target.dir);
+      const was = await readInfoYaml(target.folderPath).catch(() => null);
+      await refreshAfterLeaving(target.folderPath, was?.type === "tv" || (!was?.the_movie_db?.id && library?.kind === "tv") ? "tv" : "movie", path.dirname(file.path));
+      return decorateRow(await reviewFolder(target.dir, target.folder), library, settings);
+    };
     if (merge) {
       let skipSeasons = [];
       const aside = []; // [season folder, where it was set aside]
@@ -2454,8 +2699,9 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         const thereKids = thereId === match.id && isManualKids(parseKidFriendly(there?.kid_friendly)) ? parseKidFriendly(there.kid_friendly) : null;
         const values = infoFields(match, kind, settings, { hadType: Boolean(there?.type), kidFriendly: kidsChoice ? handKids : thereKids ?? handKids });
         // A confirmed show stays confirmed; "Fix path" keeps whatever it was.
-        const keep = Boolean(there?.confidence) && thereId === match.id && (Boolean(req.body.keepConfidence) || there.confidence === "confirmed");
-        values.confidence = keep ? there.confidence : "confirmed";
+        const status = reviewStatus(there);
+        const keep = thereId === match.id && (status === "confirmed" || (Boolean(req.body.keepMatching) && status !== "not_categorised"));
+        if (!keep) values.matching = matchingFor("confirmed");
         await updateInfoYaml(plan.to, values, { removeComments: keep ? null : /^#\s*REVIEW:/i });
       }
       await rescanShow(plan.to);
@@ -2468,7 +2714,8 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         renamed: result.done,
         movedAsIs: result.asIs,
         skipped: result.skipped,
-        removedFolder: result.removed ? target.folderPath : null,
+        removedFolder: result.removed ? source : null,
+        source: await sourceRow(),
         replacedSeasons: aside.length ? merge.overlap : [],
         keptSeasons: skipSeasons,
         keptAside,
@@ -2478,10 +2725,25 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
     }
     const locationOf = root => REVIEW_LOCATIONS.find(l => settings[l.dirKey] && path.resolve(settings[l.dirKey]) === root);
     let replaced = null;
+    let split = null; // the other movies that were in the folder, each in its own now
+    const splitOthers = () => splitVideos(plan.from, plan.copies.filter(name => name !== keepVideo), { reserved: [plan.from, plan.to] });
+    const separatedRows = async () => {
+      if (!split) return [];
+      const library = locationOf(path.dirname(plan.from));
+      console.log(`[review] gave the other movies in ${plan.from} their own folders: ${split.folders.join(", ")}`);
+      return Promise.all(split.folders.map(async dir => ({
+        location: library?.key || null,
+        row: decorateRow(await reviewFolder(path.dirname(dir), path.basename(dir)), library, settings)
+      })));
+    };
+    if (plan.copies.length && !keepVideo && !(clash && req.body.keep === "existing")) {
+      return res.status(409).json({ error: `${plan.from} has ${plan.copies.length} video files. Choose which one to keep.` });
+    }
     if (clash) {
       if (req.body.keep === "existing") {
         // The copy already there stays: remove this one, and record the match there if it agrees.
-        if (!locationOf(path.dirname(plan.from))) throw new Error("Only folders in the configured libraries can be deleted");
+        if (!locationOf(target.dir)) throw new Error("Only folders in the configured libraries can be deleted");
+        if (separate) split = await splitOthers(); // only this movie's copy is deleted
         await fs.rm(plan.from, { recursive: true });
         console.log(`[review] deleted ${plan.from} (kept ${plan.to})`);
         const there = await readInfoYaml(plan.to).catch(() => null);
@@ -2489,7 +2751,7 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         if (!thereId || thereId === match.id) {
           const thereKids = thereId === match.id && isManualKids(parseKidFriendly(there?.kid_friendly)) ? parseKidFriendly(there.kid_friendly) : null;
           const values = infoFields(match, kind, settings, { hadType: Boolean(there?.type), kidFriendly: kidsChoice ? handKids : thereKids ?? handKids });
-          values.confidence = "confirmed";
+          values.matching = matchingFor("confirmed");
           await updateInfoYaml(plan.to, values, { removeComments: /^#\s*REVIEW:/i });
         }
         if (kind === "tv") await rescanShow(plan.to);
@@ -2498,7 +2760,9 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         return res.json({
           ...summary,
           kept: "existing",
-          deleted: target.folderPath,
+          deleted: source,
+          source: await sourceRow(),
+          separated: await separatedRows(),
           location: location?.key || null,
           row: location ? { ...row, ...checkPath(row, location, settings) } : row
         });
@@ -2512,15 +2776,32 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
     }
 
     let result;
+    let copies = null;
+    let deletedVideos = [];
     try {
+      if (separate) split = await splitOthers();
+      else if (keepVideo && keepVideo !== "all") copies = await setCopiesAside(plan, keepVideo);
       result = await applyFix(plan);
     } catch (error) {
+      await copies?.restore();
+      // Once the folder has moved, the others are fine where they are.
+      if (await fs.lstat(plan.from).catch(() => null)) await split?.restore();
       if (replaced) await fs.rename(replaced, plan.to).catch(() => {});
       throw error;
     }
     if (replaced) {
       await fs.rm(replaced, { recursive: true });
       console.log(`[review] replaced ${plan.to} with ${plan.from}`);
+    }
+    if (copies) {
+      // Only once the one to keep is there for certain, under its new name or (when that was taken) its old one.
+      const names = [plan.all.find(f => f.from === path.join(plan.from, keepVideo))?.to, path.join(plan.to, keepVideo)].filter(Boolean);
+      const there = await Promise.all(names.map(f => fs.stat(f).then(s => s.size > 0, () => false)));
+      if (there.some(Boolean)) deletedVideos = await copies.remove();
+      else {
+        await copies.restore();
+        result.skipped.push(`${keepVideo} could not be found after the move, so the other video files were kept`);
+      }
     }
     const info = await readInfoYaml(plan.to).catch(() => null);
     const values = infoFields(match, kind, getReviewSettings(), { hadType: Boolean(info?.type), kidFriendly: handKids });
@@ -2531,15 +2812,22 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
         Object.assign(values, await fileFields(plan.to, main, probe, { broken, info }));
       }
     }
-    // "Fix path" moves a title for the match it already has: its confidence stays as it was.
-    const keep = Boolean(req.body.keepConfidence) && Boolean(info?.confidence) && Number(info.the_movie_db?.id) === match.id;
-    values.confidence = keep ? info.confidence : "confirmed";
-    // The "match NN%" shown for the picked film (searches by hand may have none).
-    const percent = keep ? null : matchPercent(req.body.score);
-    if (percent != null) values.auto_match_confidence = percent;
+    // "Fix path" moves a title for the match it already has: how that was matched stays as it was.
+    const keep = Boolean(req.body.keepMatching) && reviewStatus(info) !== "not_categorised" && Number(info.the_movie_db?.id) === match.id;
+    if (!keep) {
+      values.matching = matchingFor("confirmed");
+      // The "match NN%" shown for the picked film (searches by hand may have none).
+      const percent = matchPercent(req.body.score);
+      if (percent != null) values.matching.auto_match_confidence = percent;
+    }
     // A "# REVIEW: probably the wrong match" note no longer applies once a match is confirmed.
     await updateInfoYaml(plan.to, values, { removeComments: keep ? null : /^#\s*REVIEW:/i });
     if (kind === "tv") await rescanShow(plan.to);
+    // What was noted about the subtitles may be about one of the others.
+    if (separate) {
+      const main = await mainVideoOf(plan.to);
+      if (main) await recordEnglish(main, { alone: true });
+    }
 
     const location = REVIEW_LOCATIONS.find(l => getReviewSettings()[l.dirKey] === plan.root);
     res.json({
@@ -2548,6 +2836,9 @@ app.post("/api/review/match", changesFiles("Matching a title", async (req, res) 
       renamed: result.done,
       skipped: result.skipped,
       replaced: Boolean(replaced),
+      deletedVideos,
+      separated: await separatedRows(),
+      source: await sourceRow(),
       location: location?.key || null,
       row: await (async () => {
         const row = await reviewFolder(plan.root, plan.folder);
@@ -2666,8 +2957,11 @@ const openSubtitles = new OpenSubtitles({
 limits.forgetIfChanged(PROVIDER, openSubtitles.setup);
 const fetchJobs = subtitleFetch({ queue, limits, locks, client: openSubtitles, dir: path.join(DATA_DIR, "subtitles") });
 daemon.register(fetchJobs);
+const syncJobs = subtitleSync({ queue, locks, dir: path.join(DATA_DIR, "subtitles") });
+daemon.register(syncJobs);
 const scanJobs = subtitleScan({
   queue,
+  syncStatus: syncJobs.statusOf,
   locks,
   cacheFile: path.join(DATA_DIR, "subtitle-tracks.json"),
   libraries: () => {
@@ -2676,17 +2970,25 @@ const scanJobs = subtitleScan({
   }
 });
 daemon.register(scanJobs);
-app.use("/api/daemon", createDaemonRouter({ daemon, queue, limits, client: openSubtitles, fetchJobs }));
 
 // A development server next to the real one would run the same queue twice: off there unless asked for.
 const DAEMON = process.env.DAEMON ? !/^(0|off|no|false)$/i.test(process.env.DAEMON) : !DEV;
+
+// Works without the daemon too, but then isn't saved, for the same reason: it is over when the server stops.
+const reanalysis = await new Reanalysis({
+  file: path.join(DATA_DIR, "reanalysis.json"), keep: DAEMON, titlesOf: reanalysisTitles, analyse: reanalyseTitle
+}).load();
+app.use("/api/daemon", createDaemonRouter({ daemon, queue, limits, client: openSubtitles, fetchJobs, syncJobs, reanalysis }));
 
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
     if (stopping) return;
     stopping = true;
-    await daemon.stop().catch(error => console.error(`[daemon] ${error.message}`));
+    await Promise.all([
+      daemon.stop().catch(error => console.error(`[daemon] ${error.message}`)),
+      reanalysis.shutdown()
+    ]);
     process.exit(0);
   });
 }
@@ -2698,5 +3000,6 @@ app.listen(PORT, () => {
   console.log(`Backup: ${BACKUP_SOURCE_BASE} <-> USB drives under ${BACKUP_MOUNT_BASE}`);
   // Only now that the port is ours: a second copy of the server never gets here.
   if (DAEMON) daemon.start();
+  reanalysis.resume();
   console.log(`Daemon: ${DAEMON ? "on" : "off"}${openSubtitles.configured ? "" : " (no OPENSUBTITLES_API_KEY: subtitles can't be downloaded)"}`);
 });

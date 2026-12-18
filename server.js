@@ -24,6 +24,7 @@ import { infoDate } from "./lib/info-yaml.js";
 import { lowestQuality, updateShowQuality } from "./lib/show-quality.js";
 import { REVIEW_STATUSES, matchingFor, reviewStatus } from "./lib/matching.js";
 import { findSubtitles, matchPercent, ownsFolder, planInfo } from "./lib/sidecars.js";
+import { safeName, sanitizeTree } from "./lib/safe-names.js";
 import { applyFix, folderClash, libraryRelative, mergeFolders, mergeInto, mergeLeftovers, moveFolder, splitVideos } from "./lib/relocate.js";
 import { createBackupRouter } from "./lib/backup.js";
 import { subtitleFetch } from "./lib/daemon/jobs/subtitle-fetch.js";
@@ -2292,7 +2293,7 @@ function kidsTarget(row, location, kids, settings) {
   if (!location || location.kind !== row.kind || location.kids === kids) return null;
   const other = REVIEW_LOCATIONS.find(l => l.kind === location.kind && l.kids === kids);
   const dir = settings[other.dirKey];
-  return dir ? { location: other, path: path.join(dir, row.folder) } : null;
+  return dir ? { location: other, path: path.join(dir, safeName(row.folder)) } : null;
 }
 
 /** Whether a TV row's folder can be merged into the folder at `to`: it is there, and is the same show. */
@@ -2322,6 +2323,10 @@ async function applyKids(row, value, move) {
   }
   await moveFolder(row.path, move.path);
   console.log(`[review] kid friendly ${value}: moved ${row.path} to ${move.path}`);
+  // Names that don't work on every OS (a "?" in an episode title, …) are made safe on the way.
+  const safe = await sanitizeTree(move.path);
+  for (const line of [...safe.renamed, ...safe.skipped]) console.log(`[review] ${move.path}: ${line}`);
+  if (safe.renamed.length) await refreshAfterLeaving(move.path, row.kind, move.path);
 }
 
 /**

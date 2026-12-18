@@ -224,6 +224,22 @@
     .check-bar .acts { margin-left: auto; display: flex; gap: 8px; }
     .check-bar .warn { color: #fde68a; }
     #videoPane.checking video { max-height: calc(96vh - 270px); }
+    #videoPane.manual video { max-height: max(160px, calc(96vh - 320px - 30vh)); }
+    .check-lines { padding: 10px 14px 14px; font-size: 13px; }
+    .check-lines[hidden] { display: none; }
+    .check-lines .find { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .check-lines input { flex: 1; width: auto; max-width: 420px; margin: 0; padding: 6px 10px; font-size: 13px; }
+    #checkList { position: relative; height: 30vh; overflow-y: auto; border: 1px solid #374151; border-radius: 6px; }
+    #checkList button {
+      display: flex; gap: 12px; width: 100%; margin: 0; padding: 5px 10px; border-radius: 0;
+      background: transparent; color: inherit; font-size: 13px; font-weight: normal; text-align: left;
+    }
+    #checkList button[hidden] { display: none; }
+    #checkList button:hover { background: #1f2937; }
+    #checkList button:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
+    #checkList button.now { background: #1d4ed8; }
+    #checkList .t { flex: none; width: 56px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+    #checkList .now .t { color: inherit; }
     #playerVideo::cue { background: rgba(0, 0, 0, .75); }
     .player-error { padding: 12px 14px; background: #451a03; color: #fde68a; }
     .player-error a { color: #93c5fd; }
@@ -961,7 +977,7 @@
           <span id="checkMove" class="row" style="margin: 0" hidden>
             <button onclick="checkMoveBy(-1)" title="Show the lines 1 second earlier">-1s</button>
             <button onclick="checkMoveBy(-0.1)" title="Show the lines 0.1 second earlier">-0.1s</button>
-            <input id="checkOffset" type="number" step="0.1" min="-3600" max="3600" aria-label="Seconds the lines are moved by"
+            <input id="checkOffset" type="number" step="0.1" min="-36000" max="36000" aria-label="Seconds the lines are moved by"
               title="Seconds the lines are moved by: more is later" onchange="checkMoveTo(Number(this.value))">
             <button onclick="checkMoveBy(0.1)" title="Show the lines 0.1 second later">+0.1s</button>
             <button onclick="checkMoveBy(1)" title="Show the lines 1 second later">+1s</button>
@@ -983,6 +999,13 @@
         Your browser can't play this file. Browsers only play some formats
         (typically MP4/MKV with H.264, VP9 or AV1 video); AVI, DivX/Xvid and HEVC usually won't work.
         Try the Screenshots tab, or <a id="playerDownload" href="#">download it</a>.
+      </div>
+      <div id="checkLines" class="check-lines" hidden>
+        <div class="find">
+          <input id="checkFind" type="search" placeholder="Search the subtitles" aria-label="Search the subtitles" oninput="checkSearch()">
+          <span id="checkFound" class="muted" role="status"></span>
+        </div>
+        <div id="checkList" aria-label="All subtitles: click the line that is being said now"></div>
       </div>
     </div>
   </dialog>
@@ -1207,6 +1230,7 @@
     const manual = version === "manual";
     $("checkManual").classList.toggle("active", manual);
     $("checkMove").hidden = !manual;
+    checkListDraw(manual);
     $("checkOffset").value = offset.toFixed(1).replace(/^-0\.0$/, "0.0");
     $("checkUnmodified").classList.toggle("active", version === "unmodified");
     $("checkModified").classList.toggle("active", version === "modified");
@@ -1249,11 +1273,99 @@
     checkDraw(version);
   }
 
+  /* Manual: all the lines under the video. Clicking the one being said moves them all to fit. */
+
+  let checkLast = -1; // the line the list was last scrolled to
+  let checkOver = false; // the mouse is over the list: it stays put, to not move a line away from under a click
+  let checkTouched = 0; // when the list was last scrolled by touch
+
+  const checkText = text => text.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+  const checkPlain = text => checkText(text).normalize("NFD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'").toLowerCase();
+
+  /** Where the video is now; more exact than playerCheck.at, which is some tenths behind. */
+  function checkNow() {
+    const video = $("playerVideo");
+    return video.readyState >= 2 && !video.seeking ? playerCheck.base + video.currentTime : playerCheck.at;
+  }
+
+  /** Show or hide the list, with the times the lines have now. */
+  function checkListDraw(shown) {
+    $("checkLines").hidden = !shown;
+    $("videoPane").classList.toggle("manual", shown);
+    if (!shown) return;
+    const c = playerCheck;
+    const list = $("checkList");
+    if (!c.listed) {
+      c.listed = true;
+      $("checkFind").value = "";
+      list.innerHTML = c.versions.unmodified.map((l, i) =>
+        `<button data-i="${i}" title="This line is being said now: move the subtitles to fit"><span class="t"></span><span>${escapeHtml(checkText(l.text))}</span></button>`).join("");
+      checkSearch();
+    }
+    c.versions.unmodified.forEach((l, i) => {
+      const start = l.start + c.offset;
+      list.children[i].firstChild.textContent = start < 0 ? "–" : formatTime(start); // –: before the video starts
+    });
+    checkLast = -1;
+    checkFollow();
+  }
+
+  /** Highlight what is said now, and keep it in view unless the list is being used. */
+  function checkFollow({ force = false } = {}) {
+    if (!playerCheck || $("checkLines").hidden) return;
+    const { versions, offset } = playerCheck;
+    const list = $("checkList");
+    const t = checkNow() - offset;
+    let last = -1; // the one said now, or else the last one before
+    versions.unmodified.forEach((l, i) => {
+      if (l.start <= t) last = i;
+      list.children[i].classList.toggle("now", l.start <= t && t < l.end);
+    });
+    const busy = checkOver || $("checkFind").value.trim() || Date.now() - checkTouched < 5000 || list.querySelector(":focus-visible");
+    if (!force && (busy || last === checkLast)) return;
+    checkLast = last;
+    const line = list.children[Math.max(0, last)];
+    if (line) list.scrollTop = line.offsetTop - (list.clientHeight - line.offsetHeight) / 2;
+  }
+
+  function checkSearch() {
+    const wanted = checkPlain($("checkFind").value);
+    const lines = playerCheck.versions.unmodified;
+    let found = 0;
+    lines.forEach((l, i) => {
+      const match = !wanted || checkPlain(l.text).includes(wanted);
+      $("checkList").children[i].hidden = !match;
+      found += match;
+    });
+    $("checkFound").textContent = wanted ? `${found} of ${bkPlural(lines.length, "line")}` : "Click the line that is being said, and all of them move to fit";
+    if (wanted) $("checkList").scrollTop = 0;
+    else checkFollow({ force: true });
+  }
+
+  $("checkList").addEventListener("click", event => {
+    const line = event.target.closest("button");
+    if (!line) return;
+    // Rounded down to a tenth: the line has then just begun, rather than being about to.
+    checkMoveTo(Math.floor((checkNow() - playerCheck.versions.unmodified[line.dataset.i].start) * 10 + 1e-6) / 10);
+    if (!$("checkFind").value) return;
+    $("checkFind").value = ""; // found: back to all the lines, around this one
+    checkSearch();
+  });
+  $("checkList").addEventListener("pointerenter", event => { checkOver = event.pointerType === "mouse"; });
+  $("checkList").addEventListener("pointerleave", () => { checkOver = false; checkFollow({ force: !$("checkFind").value.trim() }); });
+  $("checkList").addEventListener("touchmove", () => { checkTouched = Date.now(); }, { passive: true });
+  $("checkFind").addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !$("checkFind").value) return;
+    event.preventDefault(); // clears the search, rather than closing the player
+    $("checkFind").value = "";
+    checkSearch();
+  });
+
   const checkMoveBy = seconds => checkMoveTo(playerCheck.offset + seconds);
 
   /** Manual: show the lines `seconds` later than in the unmodified version (negative: earlier). */
   function checkMoveTo(seconds) {
-    playerCheck.offset = Math.max(-3600, Math.min(3600, Math.round(seconds * 10) / 10 || 0));
+    playerCheck.offset = Math.max(-36_000, Math.min(36_000, Math.round(seconds * 10) / 10 || 0));
     checkShow("manual");
   }
 
@@ -1264,6 +1376,10 @@
   function checkEnd() {
     playerCheck = null;
     checkDragging = false;
+    checkOver = false;
+    $("checkLines").hidden = true;
+    $("checkList").innerHTML = "";
+    $("videoPane").classList.remove("manual");
     $("checkBar").hidden = true;
     $("videoPane").classList.remove("checking");
     if (checkTrack) {
@@ -1296,7 +1412,10 @@
   /** Put the lines of the version shown in the player. */
   function checkCues() {
     const { lines, base } = playerCheck;
-    checkTrack ??= $("playerVideo").addTextTrack("subtitles", "Subtitles to check", "en");
+    if (!checkTrack) {
+      checkTrack = $("playerVideo").addTextTrack("subtitles", "Subtitles to check", "en");
+      checkTrack.addEventListener("cuechange", () => checkFollow()); // right when a line begins or ends
+    }
     checkTrack.mode = "showing";
     for (const cue of [...checkTrack.cues]) checkTrack.removeCue(cue);
     for (const l of lines) {
@@ -1315,6 +1434,7 @@
     if (!playerCheck || checkDragging || video.seeking || video.readyState < 2) return;
     playerCheck.at = playerCheck.base + video.currentTime;
     checkShowTime(playerCheck.at);
+    checkFollow();
   });
 
   function closePlayer() {

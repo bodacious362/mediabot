@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const IGNORED = /^(node_modules|data|configs|public|\.git)(\/|$)/;
+const IGNORED = /^(node_modules|data|configs|public|test|\.git)(\/|$)/;
 const WATCHED = /\.(js|mjs|json|txt)$|^\.env$/;
 
 let child = null;

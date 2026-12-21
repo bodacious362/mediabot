@@ -23,7 +23,7 @@ COPY server.js ./
 COPY lib ./lib
 COPY public ./public
 
-# configs/ and data/ are bind-mounted by compose.yaml.
+# configs/, data/ and ssh/ are bind-mounted by compose.yaml.
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

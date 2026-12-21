@@ -549,46 +549,65 @@
     #page-backup code { background: #111827; padding: 1px 6px; border-radius: 4px; font-size: 0.9em; }
     #page-backup input[type=radio], #page-backup input[type=checkbox] { width: auto; margin: 0; flex: none; }
     .bk-sub { margin: -8px 0 16px; }
-    .bk-layout.two { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
     .bk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .bk-head .btns { display: flex; gap: 6px; align-items: center; }
     button.bk-ghost { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #374151; }
     button.bk-ghost:hover:not(:disabled) { background: #4b5563; }
     .bk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .bk-list li { display: flex; gap: 8px; align-items: stretch; }
-    .bk-list label, .bk-opt {
+    .bk-list .drive {
       flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px;
-      font-weight: 500; border: 1px solid #374151; border-radius: 6px; background: #111827; cursor: pointer;
+      font-weight: 500; border: 1px solid #374151; border-radius: 6px; background: #111827;
     }
-    .bk-list label.sel, .bk-opt.sel { border-color: #60a5fa; box-shadow: 0 0 0 1px #60a5fa inset; }
-    .bk-list label.unmounted { opacity: 0.75; cursor: default; }
+    .bk-list .drive.unmounted { opacity: 0.75; }
     .bk-list .name { flex: 1; overflow-wrap: anywhere; }
     .bk-list .size { color: #9ca3af; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .bk-list button.bk-ghost { align-self: center; }
-    .bk-opts { display: flex; flex-direction: column; gap: 8px; }
-    .bk-opt { align-items: flex-start; }
-    .bk-opt input { margin-top: 4px !important; }
-    .bk-opt small { display: block; color: #9ca3af; font-weight: 400; margin-top: 3px; font-size: 13px; }
-    .bk-opt.danger.sel { border-color: #f87171; box-shadow: 0 0 0 1px #f87171 inset; background: #3b1212; }
-    .bk-sumrow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #374151; }
-    .bk-sumrow:last-of-type { border-bottom: none; }
     .bk-red { color: #f87171; }
-    .bk-banner { padding: 10px 12px; border-radius: 6px; margin: 12px 0 0; font-size: 14px; display: flex; gap: 10px; align-items: center; }
+    .bk-banner { white-space: pre-line; overflow-wrap: anywhere; padding: 10px 12px; border-radius: 6px; margin: 12px 0 0; font-size: 14px; display: flex; gap: 10px; align-items: center; }
     .bk-banner.err { background: #3b1212; color: #fca5a5; }
     .bk-banner.warn { background: #3a2e14; color: #fbbf24; }
     .bk-banner span { flex: 1; }
-    .bk-go { margin-top: 14px; padding: 12px; font-size: 16px; font-weight: 600; }
     button.bk-stop, button.bk-stop:hover { background: #b91c1c; }
     .bk-state { font-size: 13px; font-weight: 600; }
     .bk-state.running { color: #fbbf24; }
     .bk-state.done { color: #4ade80; }
     .bk-state.error, .bk-state.cancelled { color: #f87171; }
-    .bk-history { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
-    .bk-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-    .bk-history li { padding: 9px 12px; background: #111827; border: 1px solid #374151; border-radius: 6px; font-size: 13px; }
-    .bk-history .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-    .bk-history .folder { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
-    .bk-history .meta { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; color: #9ca3af; }
+    .bk-history { margin: 6px 0 4px 12px; font-size: 13px; color: #9ca3af; }
+    .bk-history table { border-collapse: collapse; }
+    .bk-history td { padding: 3px 18px 3px 0; overflow-wrap: anywhere; }
+    .bk-history td:first-child { color: #f3f4f6; }
+    .bk-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .bk-card { padding: 12px 14px; background: #111827; border: 1px solid #374151; border-radius: 8px; }
+    .bk-card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+    .bk-card .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .bk-card .last { font-size: 13px; color: #9ca3af; }
+    .bk-jobs { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
+    .bk-jobs li { padding: 5px 0; border-top: 1px dashed #374151; overflow-wrap: anywhere; }
+    .bk-jobs .name { font-weight: 600; margin-right: 8px; }
+    .bk-jobs small { display: block; font-size: 13px; }
+    .bk-tag { display: inline-block; padding: 0 7px; margin-left: 6px; border-radius: 999px; font-size: 12px; background: #374151; }
+    .bk-tag.red { background: #7f1d1d; }
+    button.bk-ghost.primary { background: #2563eb; }
+    button.bk-ghost.primary:hover:not(:disabled) { background: #1d4ed8; }
+    .bk-ok { color: #4ade80; }
+    .bk-warn { color: #fbbf24; }
+    #bkEdit input:not([type=checkbox]), #bkEdit select, #bkEdit textarea { padding: 7px 9px; font-size: 14px; }
+    #bkEdit label { font-size: 13px; margin: 0; }
+    #bkEdit label.check { font-size: 14px; }
+    #bkEdit h3 { margin: 18px 0 8px; font-size: 14px; color: #9ca3af; }
+    #bkEdit textarea { min-height: 45vh; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+    #bkEdit details { margin-top: 14px; }
+    #bkEdit summary { cursor: pointer; font-weight: 600; font-size: 14px; color: #9ca3af; }
+    .bk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 12px; align-items: end; }
+    .bk-fields .wide { grid-column: span 2; }
+    .bk-job { padding: 10px 12px; margin-bottom: 8px; background: #1f2937; border: 1px solid #374151; border-radius: 8px; }
+    .bk-pick { display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 180px; overflow: auto; margin: 10px 0; }
+    .bk-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .bk-actions button { width: auto; margin: 0; background: #374151; }
+    .bk-actions button.go { background: #2563eb; }
+    .bk-actions button.go.danger { background: #b91c1c; }
+    .bk-runjobs { max-height: 40vh; overflow: auto; margin: 10px 0; }
     .bk-xrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
     .bk-xrow .name { font-weight: 600; overflow-wrap: anywhere; }
     .bk-xrow .pct { color: #9ca3af; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -604,16 +623,12 @@
     .bk-folders li.active .name { color: #60a5fa; }
     .bk-folders li.scanning { border-color: #fbbf24; }
     .bk-folders li.scanning .name { color: #fbbf24; }
+    .bk-folders li.error { border-color: #f87171; }
     .bk-folders li.done .bk-bar > div { background: #4ade80; }
     .bk-log { max-height: 340px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 0 10px; }
     .bk-log .header { color: #60a5fa; font-weight: 600; margin-top: 6px; }
     .bk-log .err { color: #f87171; }
-    .bk-confirm-list { max-height: 160px; overflow: auto; background: #111827; border-radius: 6px; padding: 8px 8px 8px 24px; margin: 10px 0; font-size: 13px; }
-    .bk-foot { text-align: center; font-size: 13px; margin-top: 20px; }
-    @media (max-width: 840px) {
-      .bk-layout.two { grid-template-columns: 1fr; }
-      .bk-history { position: static; max-height: none; }
-    }
+    @media (max-width: 600px) { .bk-fields .wide { grid-column: auto; } }
 
     @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -789,65 +804,58 @@
   <section id="page-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
     <p class="muted bk-sub" id="bkSub"></p>
     <div id="bkError" class="bk-banner err" hidden><span></span><button class="bk-ghost" onclick="bkSetError('')">Dismiss</button></div>
-    <div id="bkLayout" class="bk-layout">
-      <aside id="bkHistory" class="panel bk-history" hidden></aside>
-      <div>
-        <div class="panel">
-          <h2>1 · Direction</h2>
-          <div class="bk-opts" role="radiogroup" aria-label="Copy direction">
-            <label class="bk-opt" id="bkDirTo"><input type="radio" name="bkDirection" onchange="bkSetDirection('to-usb')">
-              <span><strong>Media → USB drive</strong><small>Back up folders from media storage onto a USB drive.</small></span></label>
-            <label class="bk-opt" id="bkDirFrom"><input type="radio" name="bkDirection" onchange="bkSetDirection('from-usb')">
-              <span><strong>USB drive → media</strong><small>Restore folders from a USB drive onto media storage.</small></span></label>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="bk-head">
-            <h2>2 · USB drive <small id="bkDriveRole"></small></h2>
-            <button class="bk-ghost" id="bkDrivesRefresh" onclick="bkLoadDrives()">↻ Refresh</button>
-          </div>
-          <div id="bkDrives"></div>
-        </div>
-        <div class="panel">
-          <div class="bk-head">
-            <h2>3 · Folders to copy</h2>
-            <div class="btns">
-              <button class="bk-ghost" id="bkToggleAll" onclick="bkToggleAll()" hidden></button>
-              <button class="bk-ghost" id="bkFoldersRefresh" onclick="bkLoadFolders()">↻ Refresh</button>
-            </div>
-          </div>
-          <div id="bkFolders"></div>
-        </div>
-        <div class="panel">
-          <h2>4 · Options</h2>
-          <label class="bk-opt danger" id="bkDelOpt"><input type="checkbox" id="bkDel" onchange="bkSetDel(this.checked)">
-            <span><strong>Delete extraneous files on the destination</strong>
-              <small id="bkDelNote"></small></span></label>
-        </div>
-        <div class="panel" id="bkSummary"></div>
-        <div class="panel" id="bkProgress" hidden>
-          <div class="bk-head">
-            <h2>Progress</h2>
-            <div class="btns">
-              <button class="bk-ghost bk-stop" id="bkStopSmall" onclick="bkStop()" hidden>Stop</button>
-              <span class="bk-state" id="bkState"></span>
-            </div>
-          </div>
-          <div id="bkXfer"></div>
-          <pre class="bk-log" id="bkLog"></pre>
-          <button class="bk-ghost" id="bkClear" onclick="bkClearJob()" hidden>Clear</button>
+    <div class="panel">
+      <div class="bk-head">
+        <h2>Backups</h2>
+        <button class="bk-ghost primary" onclick="bkEditNew()">+ New backup</button>
+      </div>
+      <div id="bkConfigs"></div>
+    </div>
+    <div class="panel" id="bkProgress" hidden>
+      <div class="bk-head">
+        <h2 id="bkRunTitle"></h2>
+        <div class="btns">
+          <span class="bk-state" id="bkState"></span>
+          <button class="bk-ghost bk-stop" id="bkStop" onclick="bkStop()" hidden>Stop</button>
+          <button class="bk-ghost" id="bkClear" onclick="bkClearRun()" hidden>Close</button>
         </div>
       </div>
+      <div id="bkXfer"></div>
+      <pre class="bk-log" id="bkLog"></pre>
     </div>
-    <p class="muted bk-foot" id="bkFoot"></p>
+    <div class="panel">
+      <div class="bk-head">
+        <h2>USB drives</h2>
+        <button class="bk-ghost" id="bkDrivesRefresh" onclick="bkLoadDrives()">↻ Refresh</button>
+      </div>
+      <div id="bkDrives"></div>
+    </div>
   </section>
 
-<dialog id="bkConfirmDialog" class="clash small">
-    <h2>Confirm copy</h2>
-    <div id="bkConfirmBody"></div>
-    <div class="clash-actions">
-      <button onclick="$('bkConfirmDialog').close()">Cancel</button>
-      <button id="bkConfirmGo" onclick="bkStart()">Copy</button>
+<dialog id="bkRunDialog" class="clash small">
+    <h2>Run <span id="bkRunName"></span></h2>
+    <div id="bkRunBody"></div>
+    <div class="bk-actions">
+      <button onclick="$('bkRunDialog').close()">Cancel</button>
+      <button onclick="bkRunStart(true)">Preview</button>
+      <button id="bkRunGo" class="go" onclick="bkRunStart(false)"></button>
+    </div>
+  </dialog>
+
+<dialog id="bkEdit" class="clash">
+    <div class="bk-head">
+      <h2 id="bkEditTitle"></h2>
+      <div class="segmented">
+        <button id="bkModeForm" onclick="bkEditMode('form')">Form</button>
+        <button id="bkModeText" onclick="bkEditMode('text')">YAML</button>
+      </div>
+    </div>
+    <div id="bkEditError" class="bk-banner err" hidden></div>
+    <div id="bkEditBody"></div>
+    <datalist id="bkPlaces"></datalist>
+    <div class="bk-actions">
+      <button onclick="$('bkEdit').close()">Cancel</button>
+      <button class="go" onclick="bkEditSave()">Save</button>
     </div>
   </dialog>
 
@@ -3769,34 +3777,31 @@
 
   const bk = {
     opened: false,
-    config: null,
-    direction: "to-usb", // to-usb | from-usb
+    base: null, // { sourceBase, mountBase }
+    configs: null,
+    checks: {}, // config name → the result of its last check, or "running"
     drives: [],
+    drivesError: "",
     loadingDrives: true,
-    drive: "",
     busyDrive: "",
-    folders: [],
-    loadingFolders: true,
-    foldersRequest: 0,
-    selected: new Set(),
-    del: false,
-    mediaUsage: null,
-    history: [],
-    loadingHistory: false,
-    historyError: "",
-    job: null, // { id, status }
+    history: {}, // drive → entries, for those that are open
+    run: null, // { id, config, dryRun, status, jobs }
     scan: null,
     preflight: null,
     progress: null,
     stopping: false,
-    source: null
+    source: null,
+    ask: null, // the config in the Run dialog
+    edit: null // { isNew, name, spec, text, mode, from, to, folders }
   };
+  const BK_LOG_LINES = 3000;
 
-  const bkRunning = () => bk.job?.status === "running";
-  const bkMedia = () => bk.config?.sourceBase || "media";
+  const bkRunning = () => bk.run?.status === "running";
 
-  async function bkApi(url, options) {
-    const response = await fetch(`/api/backup${url}`, options);
+  async function bkApi(url, { method = "GET", body } = {}) {
+    const response = await fetch(`/api/backup${url}`, {
+      method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
     return data;
@@ -3844,34 +3849,50 @@
     $("bkError").querySelector("span").textContent = message;
   }
 
-  // First visit to the tab: load drives and pick up a copy that is still running.
+  // First visit to the tab: load everything and pick up a run that is still going.
   async function bkOpen() {
     if (bk.opened) return;
     bk.opened = true;
     bkRender();
-    bkApi("/config").then(config => { bk.config = config; bkRender(); }).catch(() => {});
-    await bkLoadDrives();
-    await bkResume();
+    bkApi("/config").then(base => { bk.base = base; bkRender(); }).catch(() => {});
+    bkLoadDrives();
+    await bkLoadConfigs();
+    try {
+      const { running } = await bkApi("/runs");
+      if (running && !bk.run) bkFollow(running);
+    } catch (error) {
+      bkSetError(error.message);
+    }
   }
+
+  async function bkLoadConfigs() {
+    try {
+      bk.configs = (await bkApi("/configs")).configs;
+    } catch (error) {
+      bkSetError(error.message);
+    }
+    bkRender();
+  }
+
+  /* USB drives */
 
   async function bkLoadDrives({ silent = false } = {}) {
     if (!silent) { bk.loadingDrives = true; bkRender(); }
     try {
-      const data = await bkApi("/drives");
-      bk.drives = data.drives;
-      // Keep the selection while that drive is still mounted.
-      if (bk.drive && !bk.drives.some(d => d.mounted && d.name === bk.drive)) bkSelectDrive("");
+      bk.drives = (await bkApi("/drives")).drives;
+      bk.drivesError = "";
     } catch (error) {
-      bkSetError(error.message);
-    } finally {
-      bk.loadingDrives = false;
-      bkRender();
+      bk.drives = [];
+      bk.drivesError = error.message;
     }
+    bk.loadingDrives = false;
+    for (const name of Object.keys(bk.history)) if (!bk.drives.some(d => d.mounted && d.name === name)) delete bk.history[name];
+    bkRender();
   }
 
   async function bkMountAction(index) {
     const d = bk.drives[index];
-    if (!d || bkRunning() || bk.busyDrive) return;
+    if (!d || bk.busyDrive) return;
     bk.busyDrive = d.mounted ? d.name : d.device;
     bkSetError("");
     bkRender();
@@ -3887,386 +3908,490 @@
     }
   }
 
-  async function bkLoadFolders() {
-    const request = ++bk.foldersRequest;
-    if (bk.direction === "from-usb" && !bk.drive) {
-      bk.folders = [];
-      bk.mediaUsage = null;
-      bk.selected = new Set();
-      bk.loadingFolders = false;
-      bkRender();
-      return;
-    }
-    bk.loadingFolders = true;
-    bkRender();
+  async function bkLoadHistory(name) {
     try {
-      const params = new URLSearchParams({ direction: bk.direction });
-      if (bk.direction === "from-usb") params.set("drive", bk.drive);
-      const data = await bkApi(`/folders?${params}`);
-      if (request !== bk.foldersRequest) return;
-      bk.folders = data.folders;
-      bk.mediaUsage = data.destUsage || null;
-      const names = new Set(bk.folders.map(f => f.name));
-      bk.selected = new Set([...bk.selected].filter(n => names.has(n)));
+      bk.history[name] = (await bkApi(`/drives/${encodeURIComponent(name)}/history`)).entries;
     } catch (error) {
-      if (request !== bk.foldersRequest) return;
-      bk.folders = [];
-      bk.mediaUsage = null;
       bkSetError(error.message);
     }
-    bk.loadingFolders = false;
     bkRender();
   }
 
-  async function bkLoadHistory() {
-    const drive = bk.drive;
-    bk.history = [];
-    bk.historyError = "";
-    bk.loadingHistory = !!drive;
+  function bkToggleHistory(index) {
+    const { name } = bk.drives[index];
+    if (!bk.history[name]) return bkLoadHistory(name);
+    delete bk.history[name];
     bkRender();
-    if (!drive) return;
+  }
+
+  /* The list of backups */
+
+  function bkLastRun({ lastRun }) {
+    if (!lastRun) return "Never run";
+    const { status, copied, copiedBytes, deleted, failed, conflicts, partial, jobs, errors } = lastRun;
+    const label = {
+      done: `<span class="bk-ok">✓</span>`, error: `<span class="bk-red">✗ with errors</span>`, cancelled: `<span class="bk-warn">stopped</span>`
+    }[status] || "";
+    const facts = [
+      `${bkPlural(copied, "file")} copied (${bkBytes(copiedBytes)})`, deleted && `${deleted} deleted`,
+      failed && `<span class="bk-red">${failed} failed</span>`, conflicts && `<span class="bk-warn">${bkPlural(conflicts, "conflict")}</span>`,
+      partial && `only ${escapeHtml(jobs.join(", "))}`
+    ].filter(Boolean).join(" · ");
+    return `Last run ${escapeHtml(bkWhen(lastRun.finishedAt))} ${label} · ${facts}` +
+      errors.map(e => `<br><span class="bk-red">${escapeHtml(e)}</span>`).join("");
+  }
+
+  const bkMissingDrives = job =>
+    (bk.loadingDrives || bk.drivesError ? [] : job.drives.filter(name => !bk.drives.some(d => d.mounted && d.name === name)));
+
+  function bkJobTags(job) {
+    return (job.del ? `<span class="bk-tag red" title="Files that are not in the source are deleted from the destination">mirror</span>` : "") +
+      (job.dryRun ? `<span class="bk-tag" title="dry_run: this job never changes anything">preview only</span>` : "");
+  }
+
+  function bkCard(config, i) {
+    const check = bk.checks[config.name];
+    const jobs = config.jobs.map(job => {
+      const result = Array.isArray(check) && check.find(c => c.name === job.name);
+      const notes = result ? [] : bkMissingDrives(job).map(d => `<small class="bk-warn">USB drive ${escapeHtml(d)} is not mounted</small>`);
+      if (result) {
+        for (const side of ["source", "destination"]) if (result[side]) notes.push(`<small class="bk-red">${side}: ${escapeHtml(result[side])}</small>`);
+        if (!notes.length) notes.push(`<small class="bk-ok">✓ source and destination can be reached</small>`);
+      }
+      return `<li><span class="name">${escapeHtml(job.name)}</span><span class="muted">${escapeHtml(job.source)} → ${escapeHtml(job.destination)}</span>
+        ${bkJobTags(job)}${notes.join("")}</li>`;
+    }).join("");
+    const cantRun = config.error || bkRunning() ? "disabled" : "";
+    const inUse = bkRunning() && bk.run.config === config.name ? "disabled" : "";
+    return `<div class="bk-card">
+      <h3>${escapeHtml(config.name)}</h3>
+      <div class="last">${bkLastRun(config)}</div>
+      ${config.error ? `<div class="bk-banner err"><span>${escapeHtml(config.error)}</span></div>` : `<ul class="bk-jobs">${jobs}</ul>`}
+      <div class="btns">
+        <button class="bk-ghost primary" onclick="bkAsk(${i})" ${cantRun}>Run…</button>
+        <button class="bk-ghost" onclick="bkStart(bk.configs[${i}].name, { dryRun: true })" ${cantRun}
+          title="Compare both sides and show what a run would do. Changes nothing.">Preview</button>
+        <button class="bk-ghost" onclick="bkCheck(${i})" ${config.error || check === "running" ? "disabled" : ""}
+          title="Test that every source and destination can be reached">${check === "running" ? "Checking…" : "Check"}</button>
+        <button class="bk-ghost" onclick="bkEditOpen(${i})" ${inUse}>Edit</button>
+        <button class="bk-ghost" onclick="bkEditReverse(${i})" ${config.error ? "disabled" : ""}
+          title="Create a backup config that copies the other way">Create restore</button>
+        <button class="bk-ghost" onclick="bkDelete(${i})" ${inUse}>Delete</button>
+      </div>
+    </div>`;
+  }
+
+  async function bkCheck(index) {
+    const { name } = bk.configs[index];
+    bk.checks[name] = "running";
+    bkRender();
     try {
-      const data = await bkApi(`/drives/${encodeURIComponent(drive)}/history`);
-      if (drive === bk.drive) bk.history = data.entries || [];
+      bk.checks[name] = (await bkApi(`/configs/${encodeURIComponent(name)}/check`, { method: "POST" })).jobs;
     } catch (error) {
-      if (drive === bk.drive) bk.historyError = error.message;
+      delete bk.checks[name];
+      bkSetError(error.message);
     }
-    if (drive === bk.drive) bk.loadingHistory = false;
     bkRender();
   }
 
-  function bkSelectDrive(name) {
-    if (name === bk.drive) return;
-    bk.drive = name;
-    bkLoadHistory();
-    // Media → USB lists the media folders, which don't depend on the drive.
-    if (bk.direction === "from-usb") bkLoadFolders();
+  async function bkDelete(index) {
+    const { name } = bk.configs[index];
+    if (!confirm(`Delete the backup config "${name}"? The files it copied stay.`)) return;
+    try {
+      await bkApi(`/configs/${encodeURIComponent(name)}`, { method: "DELETE" });
+      delete bk.checks[name];
+    } catch (error) {
+      bkSetError(error.message);
+    }
+    await bkLoadConfigs();
   }
 
-  function bkSetDirection(direction) {
-    if (bkRunning() || direction === bk.direction) return bkRender();
-    bk.direction = direction;
-    bk.selected = new Set();
-    bkLoadFolders();
+  function bkRender() {
+    $("bkSub").innerHTML = bk.base
+      ? `Copies between <code>${escapeHtml(bk.base.sourceBase)}</code>, USB drives in <code>${escapeHtml(bk.base.mountBase)}</code>
+         and other computers over SSH. Files with the same path and size are skipped.` : "";
+
+    if (!bk.configs) $("bkConfigs").innerHTML = `<p class="muted">Loading…</p>`;
+    else if (!bk.configs.length) {
+      $("bkConfigs").innerHTML = `<p class="muted">No backups yet. Create one to choose what is copied where; then it can be run any time.</p>`;
+    } else $("bkConfigs").innerHTML = `<div class="bk-cards">${bk.configs.map(bkCard).join("")}</div>`;
+
+    if (bk.loadingDrives) $("bkDrives").innerHTML = `<p class="muted">Scanning…</p>`;
+    else if (bk.drivesError) $("bkDrives").innerHTML = `<p class="muted">${escapeHtml(bk.drivesError)}</p>`;
+    else if (!bk.drives.length) $("bkDrives").innerHTML = `<p class="muted">No USB drives found. Plug one in, or refresh.</p>`;
+    else $("bkDrives").innerHTML = `<ul class="bk-list">${bk.drives.map((d, i) => {
+      const busy = bk.busyDrive && (bk.busyDrive === d.name || bk.busyDrive === d.device);
+      const size = d.mounted
+        ? (d.usage ? `${bkBytes(d.usage.avail)} free of ${bkBytes(d.usage.size)}` : "")
+        : `${d.size ? `${bkBytes(d.size)} · ` : ""}Unmounted`;
+      const history = d.mounted && bk.history[d.name];
+      return `<li>
+        <div class="drive ${d.mounted ? "" : "unmounted"}"><span class="name">${escapeHtml(d.name)}</span><span class="size">${size}</span></div>
+        ${d.mounted ? `<button class="bk-ghost" onclick="bkToggleHistory(${i})" aria-expanded="${!!history}">History</button>` : ""}
+        <button class="bk-ghost" onclick="bkMountAction(${i})" ${bk.busyDrive ? "disabled" : ""}>
+          ${d.mounted ? (busy ? "Unmounting…" : "Unmount") : (busy ? "Mounting…" : "Mount")}</button>
+      </li>${history ? `<li class="bk-history">${history.length ? `<table>${history.map(e => `<tr>
+          <td>${escapeHtml(e.folder)}</td><td>${escapeHtml(bkWhen(e.timestamp))}</td>
+          <td>${bkPlural(e.files_after ?? 0, "file")}, ${bkBytes(e.folder_size)}</td>
+          <td>${e.files_copied ?? "?"} copied last run</td></tr>`).join("")}</table>` : "No backups on this drive yet."}</li>` : ""}`;
+    }).join("")}</ul>`;
+
+    bkRenderProgress();
   }
 
-  function bkToggle(index) {
-    const name = bk.folders[index]?.name;
-    if (!name) return;
-    if (bk.selected.has(name)) bk.selected.delete(name);
-    else bk.selected.add(name);
-    bkRender();
+  /* Running */
+
+  function bkAsk(index) {
+    bk.ask = bk.configs[index];
+    $("bkRunName").textContent = bk.ask.name;
+    $("bkRunBody").innerHTML = `
+      <div class="bk-runjobs">${bk.ask.jobs.map((job, i) => `
+        <label class="check"><input type="checkbox" checked data-job="${i}" onchange="bkAskChanged()">
+          <span>${escapeHtml(job.name)}${bkJobTags(job)}</span></label>
+        <div class="muted" style="font-size:13px;margin-left:26px;overflow-wrap:anywhere">${escapeHtml(job.source)} → ${escapeHtml(job.destination)}
+          ${bkMissingDrives(job).map(d => `<div class="bk-warn">USB drive ${escapeHtml(d)} is not mounted</div>`).join("")}</div>`).join("")}</div>
+      <div id="bkAskMirror">
+        <p class="bk-red">⚠ Jobs marked “mirror” <strong>delete</strong> what is on the destination but not in the source.</p>
+        <label class="check"><input type="checkbox" id="bkAskEmpty"> Also when a source is empty</label>
+        <p class="muted" style="font-size:13px;margin:0 0 0 26px">Normally nothing is deleted then, as the source's drive may just not be mounted.</p>
+      </div>`;
+    bkAskChanged();
+    $("bkRunDialog").showModal();
   }
 
-  function bkToggleAll() {
-    bk.selected = bk.selected.size === bk.folders.length ? new Set() : new Set(bk.folders.map(f => f.name));
-    bkRender();
+  const bkAskJobs = () => [...$("bkRunBody").querySelectorAll("[data-job]:checked")].map(input => bk.ask.jobs[input.dataset.job]);
+
+  function bkAskChanged() {
+    const jobs = bkAskJobs();
+    const mirror = jobs.some(job => job.del && !job.dryRun);
+    $("bkAskMirror").hidden = !mirror;
+    if (!mirror) $("bkAskEmpty").checked = false;
+    $("bkRunGo").textContent = mirror ? "Copy & delete extras" : "Copy";
+    $("bkRunGo").classList.toggle("danger", mirror);
+    for (const button of $("bkRunDialog").querySelectorAll(".bk-actions button:not(:first-child)")) button.disabled = !jobs.length;
   }
 
-  function bkSetDel(value) {
-    bk.del = value;
-    bkRender();
+  function bkRunStart(dryRun) {
+    const jobs = bkAskJobs().map(job => job.name);
+    $("bkRunDialog").close();
+    bkStart(bk.ask.name, { dryRun, jobs, allowEmptySource: $("bkAskEmpty").checked });
   }
 
-  function bkSelectedSize() {
-    return bk.folders.filter(f => bk.selected.has(f.name)).reduce((sum, f) => sum + (f.size || 0), 0);
-  }
-
-  function bkEnds() {
-    const toUsb = bk.direction === "to-usb";
-    const usb = bk.drive || "—";
-    return { toUsb, source: toUsb ? bkMedia() : usb, dest: toUsb ? usb : bkMedia() };
-  }
-
-  function bkConfirm() {
-    const { source, dest } = bkEnds();
-    const n = bk.selected.size;
-    $("bkConfirmBody").innerHTML =
-      `<p>Copy <strong>${bkPlural(n, "folder")}</strong> (${bkBytes(bkSelectedSize())}) from ` +
-      `<strong>${escapeHtml(source)}</strong> to <strong>${escapeHtml(dest)}</strong>.</p>` +
-      (bk.del
-        ? `<p class="bk-red">⚠ Mirror mode: files on the destination that aren't in the source (inside the copied folders) will be <strong>deleted</strong>.</p>`
-        : `<p class="muted">Files with the same path and size are skipped; anything else is copied or overwritten. Nothing on the destination is deleted.</p>`) +
-      `<ul class="bk-confirm-list">${[...bk.selected].sort().map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul>`;
-    $("bkConfirmGo").textContent = bk.del ? "Copy & delete extras" : "Copy";
-    $("bkConfirmGo").className = bk.del ? "danger" : "";
-    $("bkConfirmDialog").showModal();
-  }
-
-  function bkResetJob(job) {
-    bk.job = job;
-    bk.scan = null;
-    bk.preflight = null;
-    bk.progress = null;
-    bk.stopping = false;
-    $("bkLog").textContent = "";
-  }
-
-  async function bkStart() {
-    $("bkConfirmDialog").close();
+  async function bkStart(config, options) {
     bkSetError("");
     try {
-      const { jobId } = await bkApi("/copy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ drive: bk.drive, folders: [...bk.selected], del: bk.del, direction: bk.direction })
-      });
-      bkResetJob({ id: jobId, status: "running" });
-      bkAttach(jobId);
+      const jobs = options.jobs || bk.configs.find(c => c.name === config).jobs.map(job => job.name);
+      const { id } = await bkApi("/runs", { method: "POST", body: { config, ...options, jobs } });
+      bkFollow({ id, config, dryRun: !!options.dryRun, status: "running", jobs });
+      $("bkProgress").scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (error) {
       bkSetError(error.message);
     }
-    bkRender();
   }
 
   async function bkStop() {
     if (!bkRunning() || bk.stopping) return;
     bk.stopping = true;
-    bkRender();
+    bkRenderProgress();
     try {
-      await bkApi(`/copy/${bk.job.id}/cancel`, { method: "POST" });
+      await bkApi(`/runs/${bk.run.id}/cancel`, { method: "POST" });
     } catch (error) {
       bk.stopping = false;
       bkSetError(error.message);
-      bkRender();
+      bkRenderProgress();
     }
   }
 
-  function bkClearJob() {
-    bkResetJob(null);
+  function bkClearRun() {
+    bk.run = null;
     bkRender();
   }
 
-  function bkAttach(jobId) {
+  function bkFollow(run) {
     bk.source?.close();
-    const source = new EventSource(`/api/backup/copy/${jobId}/stream`);
+    Object.assign(bk, { run, scan: null, preflight: null, progress: null, stopping: false });
+    const source = new EventSource(`/api/backup/runs/${run.id}/stream`);
     bk.source = source;
     const on = (event, handler) => source.addEventListener(event, e => handler(JSON.parse(e.data)));
+    // Every (re)connection gets the whole log again.
+    source.onopen = () => { bkLogLines = []; $("bkLog").textContent = ""; };
+    source.onerror = () => {
+      if (source.readyState !== EventSource.CLOSED || !bkRunning()) return;
+      run.status = "error"; // the server was restarted
+      bkSetError("The connection to the run was lost.");
+      bkRender();
+    };
     on("scan", data => { bk.scan = data; bkRenderProgress(); });
     on("preflight", data => { bk.preflight = data; bkRenderProgress(); });
     on("progress", data => { bk.progress = data; bkRenderProgress(); });
     on("line", bkAppendLog);
     on("done", ({ status }) => {
       source.close();
-      if (bk.job) bk.job.status = status;
+      run.status = status;
       bkRender();
+      bkLoadConfigs();
       bkLoadDrives({ silent: true });
-      bkLoadFolders();
-      bkLoadHistory();
+      Object.keys(bk.history).forEach(bkLoadHistory);
     });
+    bkRender();
   }
 
-  async function bkResume() {
-    try {
-      const active = (await bkApi("/copy")).jobs?.[0];
-      if (active) {
-        bk.direction = active.direction === "from-usb" ? "from-usb" : "to-usb";
-        bk.drive = active.drive;
-        bk.selected = new Set(active.folders);
-        bk.del = !!active.del;
-        bkResetJob({ id: active.id, status: active.status });
-        bkAttach(active.id);
-        bkLoadHistory();
+  // Lines come in bursts: they are added together, and only the last ones are kept on the page.
+  let bkLogLines = [];
+  let bkLogTimer = null;
+  function bkAppendLog(line) {
+    bkLogLines.push(line);
+    bkLogTimer ??= setTimeout(() => {
+      bkLogTimer = null;
+      const log = $("bkLog");
+      const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+      const added = document.createDocumentFragment();
+      for (const { type, text } of bkLogLines.slice(-BK_LOG_LINES)) {
+        const div = document.createElement("div");
+        div.className = type;
+        div.textContent = text;
+        added.append(div);
       }
-    } catch {
-      // nothing to resume
-    }
-    await bkLoadFolders();
-  }
-
-  function bkAppendLog({ type, text }) {
-    const log = $("bkLog");
-    const line = document.createElement("div");
-    line.className = type;
-    line.textContent = text;
-    log.append(line);
-    log.scrollTop = log.scrollHeight;
-  }
-
-  function bkRender() {
-    const running = bkRunning();
-    const { toUsb, source, dest } = bkEnds();
-    const cfg = bk.config;
-
-    $("bkSub").innerHTML = cfg
-      ? toUsb
-        ? `<code>${escapeHtml(cfg.sourceBase)}</code> → USB drives under <code>${escapeHtml(cfg.mountBase)}</code>`
-        : `USB drives under <code>${escapeHtml(cfg.mountBase)}</code> → <code>${escapeHtml(cfg.sourceBase)}</code>`
-      : "";
-    $("bkFoot").innerHTML = toUsb
-      ? `Source is only ever read: the copy never modifies <code>${escapeHtml(bkMedia())}</code>.`
-      : `USB is only ever read: the copy writes to <code>${escapeHtml(bkMedia())}</code>.`;
-
-    // Direction
-    for (const [id, dir] of [["bkDirTo", "to-usb"], ["bkDirFrom", "from-usb"]]) {
-      const input = $(id).querySelector("input");
-      input.checked = bk.direction === dir;
-      input.disabled = running;
-      $(id).classList.toggle("sel", bk.direction === dir);
-    }
-    $("bkDirTo").querySelector("strong").textContent = `${bkMedia()} → USB drive`;
-    $("bkDirFrom").querySelector("strong").textContent = `USB drive → ${bkMedia()}`;
-
-    // History
-    $("bkLayout").classList.toggle("two", !!bk.drive);
-    $("bkHistory").hidden = !bk.drive;
-    if (bk.drive) {
-      let body;
-      if (bk.loadingHistory) body = `<p class="muted">Reading log…</p>`;
-      else if (bk.historyError) body = `<p class="muted">${escapeHtml(bk.historyError)}</p>`;
-      else if (!bk.history.length) body = `<p class="muted">No backups on this drive yet.</p>`;
-      else body = `<ul>${bk.history.map(e => `<li>
-          <div class="row"><span class="folder">${escapeHtml(e.folder)}</span>
-            <span class="muted">${escapeHtml(e.folder_size_str || bkBytes(e.folder_size))}</span></div>
-          <div class="meta"><span>${escapeHtml(bkWhen(e.timestamp))}</span>
-            <span>${bkPlural(e.files_after ?? 0, "file")}${e.files_copied != null ? ` · ${e.files_copied} copied last run` : ""}</span></div>
-        </li>`).join("")}</ul>`;
-      $("bkHistory").innerHTML = `
-        <div class="bk-head"><h2>Backup history</h2>
-          <button class="bk-ghost" onclick="bkLoadHistory()" ${running || bk.loadingHistory ? "disabled" : ""}>↻ Refresh</button></div>
-        <p class="muted" style="margin-top:0;font-size:13px">Last backup of each folder on <code>${escapeHtml(bk.drive)}</code></p>
-        ${body}`;
-    }
-
-    // Drives
-    $("bkDriveRole").textContent = toUsb ? "(destination)" : "(source)";
-    $("bkDrivesRefresh").disabled = running;
-    if (bk.loadingDrives) $("bkDrives").innerHTML = `<p class="muted">Scanning…</p>`;
-    else if (!bk.drives.length) $("bkDrives").innerHTML = `<p class="muted">No USB drives found. Plug one in, or refresh.</p>`;
-    else $("bkDrives").innerHTML = `<ul class="bk-list">${bk.drives.map((d, i) => {
-      const busy = bk.busyDrive && (bk.busyDrive === d.name || bk.busyDrive === d.device);
-      const sel = d.mounted && bk.drive === d.name;
-      const size = d.mounted
-        ? (d.usage ? `${bkBytes(d.usage.avail)} free of ${bkBytes(d.usage.size)}` : "")
-        : `${d.size ? `${bkBytes(d.size)} · ` : ""}Unmounted`;
-      return `<li>
-        <label class="${sel ? "sel" : ""} ${d.mounted ? "" : "unmounted"}">
-          <input type="radio" name="bkDrive" ${sel ? "checked" : ""} ${running || !d.mounted ? "disabled" : ""}
-            onchange="bkSelectDrive(bk.drives[${i}].name); bkRender()">
-          <span class="name">${escapeHtml(d.name)}</span><span class="size">${size}</span>
-        </label>
-        <button class="bk-ghost" onclick="bkMountAction(${i})" ${running || bk.busyDrive ? "disabled" : ""}>
-          ${d.mounted ? (busy ? "Unmounting…" : "Unmount") : (busy ? "Mounting…" : "Mount")}</button>
-      </li>`;
-    }).join("")}</ul>`;
-
-    // Folders
-    const needDrive = !toUsb && !bk.drive;
-    $("bkFoldersRefresh").disabled = running || needDrive;
-    $("bkToggleAll").hidden = !bk.folders.length;
-    $("bkToggleAll").disabled = running;
-    $("bkToggleAll").textContent = bk.selected.size === bk.folders.length ? "Clear all" : "Select all";
-    if (needDrive) $("bkFolders").innerHTML = `<p class="muted">Select a USB drive to list its folders.</p>`;
-    else if (bk.loadingFolders) $("bkFolders").innerHTML = `<p class="muted">Reading source…</p>`;
-    else if (!bk.folders.length) $("bkFolders").innerHTML = `<p class="muted">No folders in source.</p>`;
-    else $("bkFolders").innerHTML = `<ul class="bk-list">${bk.folders.map((f, i) => {
-      const sel = bk.selected.has(f.name);
-      return `<li><label class="${sel ? "sel" : ""}">
-        <input type="checkbox" ${sel ? "checked" : ""} ${running ? "disabled" : ""} onchange="bkToggle(${i})">
-        <span class="name">${escapeHtml(f.name)}</span><span class="size">${bkBytes(f.size)}</span></label></li>`;
-    }).join("")}</ul>`;
-
-    // Options
-    $("bkDel").checked = bk.del;
-    $("bkDel").disabled = running;
-    $("bkDelOpt").classList.toggle("sel", bk.del);
-    $("bkDelNote").textContent =
-      `Makes each copied folder a mirror of the source: files on ${toUsb ? "the USB drive" : bkMedia()} that aren't in the source are removed. ` +
-      "Off = copy missing or different-size files, never delete extras.";
-
-    // Summary
-    const total = bkSelectedSize();
-    const drive = bk.drives.find(d => d.name === bk.drive);
-    const destUsage = toUsb ? drive?.usage : bk.mediaUsage;
-    const row = (label, value, cls = "") => `<div class="bk-sumrow"><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
-    const canCopy = bk.drive && bk.selected.size > 0 && !running;
-    $("bkSummary").innerHTML =
-      row("Direction", escapeHtml(toUsb ? `${bkMedia()} → USB` : `USB → ${bkMedia()}`)) +
-      row("Source", escapeHtml(source)) +
-      row("Destination", escapeHtml(dest)) +
-      row("Selected", `${bkPlural(bk.selected.size, "folder")} · ${bkBytes(total)}`) +
-      row("Mode", bk.del ? "Mirror (delete extras)" : "Copy if missing or size differs", bk.del ? "bk-red" : "") +
-      (destUsage && total > destUsage.avail
-        ? `<div class="bk-banner warn"><span>Selection (${bkBytes(total)}) is larger than free space (${bkBytes(destUsage.avail)}).
-            This is an upper bound (files already on the destination won't be recopied), but it may not fit.</span></div>`
-        : "") +
-      (running
-        ? `<button class="bk-go bk-stop" onclick="bkStop()" ${bk.stopping ? "disabled" : ""}>${bk.stopping ? "Stopping…" : "Stop"}</button>`
-        : `<button class="bk-go" onclick="bkConfirm()" ${canCopy ? "" : "disabled"}>Copy</button>`);
-
-    bkRenderProgress();
-  }
-
-  function bkFolderBars() {
-    if (bk.progress?.folders?.length) return bk.progress.folders;
-    const blank = f => ({ ...f, bytesCopied: 0, filesDone: 0, percent: 0 });
-    if (bk.scan?.folders?.length) return bk.scan.folders.map(blank);
-    if (bk.preflight?.folders?.length) return bk.preflight.folders.map(f => ({ ...blank(f), status: "pending" }));
-    if (bk.job) return [...bk.selected].sort().map(name => blank({ name, bytesToCopy: null, filesToCopy: null, status: "pending" }));
-    return [];
+      bkLogLines = [];
+      log.append(added);
+      while (log.childElementCount > BK_LOG_LINES) log.firstElementChild.remove();
+      if (atEnd) log.scrollTop = log.scrollHeight;
+    }, 50);
   }
 
   function bkRenderProgress() {
-    const { job, scan, progress, preflight, stopping } = bk;
+    const { run, scan, progress, preflight, stopping } = bk;
+    $("bkProgress").hidden = !run;
+    if (!run) return;
     const running = bkRunning();
-    $("bkProgress").hidden = !job && !$("bkLog").childElementCount;
-    if ($("bkProgress").hidden) return;
+    $("bkRunTitle").textContent = `${run.dryRun ? "Preview of" : "Run of"} ${run.config}`;
+    $("bkStop").hidden = !running;
+    $("bkStop").disabled = stopping;
+    $("bkClear").hidden = running;
+    $("bkState").className = `bk-state ${run.status}`;
+    $("bkState").textContent = running && stopping ? "stopping…"
+      : { running: progress ? "copying" : "comparing", done: "done ✓", cancelled: "stopped", error: "finished with errors ✗" }[run.status] || "";
 
-    $("bkStopSmall").hidden = !running;
-    $("bkStopSmall").disabled = stopping;
-    $("bkStopSmall").textContent = stopping ? "Stopping…" : "Stop";
-    $("bkClear").hidden = !job || running;
-    const state = stopping && running ? "cancelled" : job?.status || "";
-    const label = { running: "running", done: "done ✓", cancelled: "cancelled", error: "error ✗" };
-    $("bkState").className = `bk-state ${state}`;
-    $("bkState").textContent = stopping && running ? "stopping" : label[job?.status] || "";
-
-    let totalMeta;
+    let total = "";
     if (progress) {
-      totalMeta = `<span>${bkBytes(progress.bytesCopied ?? 0)} / ${bkBytes(progress.bytesToCopy)}</span>
-        <span>${progress.filesDone}/${progress.filesToCopy} files</span>
-        <span>${progress.speedBps > 0 ? `${bkBytes(progress.speedBps)}/s` : "—"}</span>
-        <span>ETA ${bkDuration(progress.etaSec)}</span>`;
+      total = `<div class="bk-xrow"><span class="name">Total</span><strong>${bkPercent(progress.percent)}</strong></div>
+        ${bkBar(progress.percent)}
+        <div class="bk-meta"><span>${bkBytes(progress.bytesCopied)} / ${bkBytes(progress.bytesToCopy)}</span>
+          <span>${progress.filesDone}/${bkPlural(progress.filesToCopy, "file")}</span>
+          ${running ? `<span>${progress.speedBps > 0 ? `${bkBytes(progress.speedBps)}/s` : "—"}</span><span>ETA ${bkDuration(progress.etaSec)}</span>` : ""}
+          ${running ? progress.files.map(f => `<span class="file">${escapeHtml(f)}</span>`).join("") : ""}</div>`;
     } else if (scan) {
-      totalMeta = `<span>${bkBytes(scan.bytesToCopy)} to copy so far</span>
-        <span>${bkPlural(scan.filesToCopy, "file")} · ${scan.filesToSkip} skipped</span>
-        <span>${scan.scanned}/${scan.total} folders scanned</span>`;
-    } else {
-      totalMeta = `<span>Scanning…</span>`;
+      total = `<div class="bk-xrow"><span class="name">${running ? "Comparing path and size" : "Compared"}</span><strong>${scan.scanned}/${scan.total}</strong></div>
+        ${bkBar((scan.scanned / scan.total) * 100)}
+        <div class="bk-meta"><span>${bkPlural(scan.filesToCopy, "file")} to copy (${bkBytes(scan.bytesToCopy)})</span><span>${scan.filesToSkip} up to date</span>
+          ${scan.filesToDelete ? `<span class="bk-red">${scan.filesToDelete} to delete (${bkBytes(scan.bytesToDelete)})</span>` : ""}
+          ${scan.current ? `<span>${scan.listed} listed in ${escapeHtml(scan.current)}</span>` : ""}</div>`;
     }
-    const totalValue = progress?.percent ?? (scan?.total ? (scan.scanned / scan.total) * 100 : 0);
 
-    const folders = bkFolderBars().map(f => {
-      const active = progress?.folder === f.name || (!progress && scan?.current === f.name);
-      const pct = progress ? bkPercent(f.percent ?? 0) : f.status === "scanned" ? "scanned" : f.status === "scanning" ? "…" : "—";
-      let meta;
-      if (f.status === "scanning" || f.status === "pending") {
-        meta = `<span>${f.status === "scanning" ? "Comparing path and size…" : "Waiting to scan"}</span>`;
-      } else {
-        let tail = "";
-        if (active && progress?.file) tail = `<span class="file">${escapeHtml(progress.file)}</span>`;
-        else if (f.status === "done") tail = "<span>done</span>";
-        else if (f.status === "running") tail = "<span>copying</span>";
-        else if (f.status === "scanned") tail = `<span>${bk.del && f.filesToDelete ? `${f.filesToDelete} to delete` : "ready"}</span>`;
-        meta = `<span>${bkBytes(f.bytesCopied ?? 0)} / ${bkBytes(f.bytesToCopy)}</span>
-          <span>${progress ? `${f.filesDone ?? 0}/${f.filesToCopy ?? 0} files` : `${f.filesToCopy ?? 0} to copy · ${f.filesToSkip ?? 0} skipped`}</span>${tail}`;
+    const scanned = new Map((scan?.jobs || []).map(j => [j.name, j]));
+    const copied = new Map((progress?.jobs || []).map(j => [j.name, j]));
+    const rows = run.jobs.map(name => {
+      const s = scanned.get(name) || { status: "pending" };
+      const p = s.status === "error" ? null : copied.get(name);
+      const plan = `<span>${s.filesToCopy} to copy (${bkBytes(s.bytesToCopy)})</span><span>${s.filesToSkip} up to date</span>` +
+        (s.filesToDelete ? `<span class="bk-red">${s.filesToDelete} to delete</span>` : "");
+      let status = s.status;
+      let meta = {
+        pending: "<span>Waiting</span>", scanning: "<span>Comparing…</span>", error: `<span class="bk-red">Failed: see the log</span>`, scanned: plan
+      }[s.status];
+      if (p) {
+        status = p.status === "running" ? "active" : p.status;
+        if (p.status !== "pending") {
+          meta = `<span>${bkBytes(p.bytesCopied)} / ${bkBytes(p.bytesToCopy)}</span><span>${p.filesDone}/${bkPlural(p.filesToCopy, "file")}</span>`;
+        }
       }
-      return `<li class="${f.status || ""} ${active ? "active" : ""}">
-        <div class="bk-xrow"><span class="name">${escapeHtml(f.name)}</span><span class="pct">${pct}</span></div>
-        ${bkBar(f.percent ?? 0, "sm")}<div class="bk-meta">${meta}</div></li>`;
+      return `<li class="${status}"><div class="bk-xrow"><span class="name">${escapeHtml(name)}</span>
+        <span class="pct">${p && p.status !== "pending" ? bkPercent(p.percent) : ""}</span></div>
+        ${p ? bkBar(p.percent, "sm") : ""}<div class="bk-meta">${meta}</div></li>`;
     });
 
-    $("bkXfer").innerHTML = `
-      <div class="bk-total">
-        <div class="bk-xrow"><span class="name">Total</span>
-          <strong>${progress ? bkPercent(progress.percent ?? 0) : scan ? `${scan.scanned}/${scan.total}` : "—"}</strong></div>
-        ${bkBar(totalValue)}<div class="bk-meta">${totalMeta}</div>
+    $("bkXfer").innerHTML = `<div class="bk-total">${total}</div><ul class="bk-folders">${rows.join("")}</ul>` +
+      (preflight?.tooSmall || []).map(p => `<div class="bk-banner warn" style="margin-bottom:10px"><span>${escapeHtml(p.place)}: needs ` +
+        `${bkBytes(p.needed)}, but only ${bkBytes(p.free)} is free.` +
+        (p.freed ? ` The ${bkBytes(p.freed)} to delete is only freed after copying; “Delete before copying” in the config changes that.` : "") +
+        `</span></div>`).join("");
+  }
+
+  /* The editor */
+
+  function bkEditShow(edit) {
+    bk.edit = { mode: "form", text: "", from: "", to: "", folders: null, ...edit };
+    $("bkEditTitle").textContent = edit.isNew ? "New backup" : `Edit ${edit.name}`;
+    const drives = bk.drives.filter(d => d.mounted).map(d => `${bk.base?.mountBase}/${d.name}`);
+    $("bkPlaces").innerHTML = [bk.base?.sourceBase, ...drives].filter(Boolean).map(p => `<option value="${escapeHtml(p)}">`).join("");
+    bkEditFailed("");
+    bkEditRender();
+    $("bkEdit").showModal();
+  }
+
+  const bkEditNew = () => bkEditShow({
+    isNew: true, name: "", spec: { defaults: { delete_from_destination: false, exclude: [".DS_Store", "Thumbs.db"] }, jobs: [] }
+  });
+
+  function bkEditOpen(index) {
+    const { name, spec, text } = bk.configs[index];
+    // One with mistakes can only be corrected as text.
+    bkEditShow({ isNew: false, name, spec: structuredClone(spec), text, mode: spec ? "form" : "text" });
+  }
+
+  // The same folders the other way. Never a mirror: a restore shouldn't delete anything unless that is chosen.
+  function bkEditReverse(index) {
+    const { name, spec: original, jobs } = bk.configs[index];
+    const spec = structuredClone(original);
+    if (spec.defaults) delete spec.defaults.delete_from_destination;
+    spec.jobs = spec.jobs.map(({ delete_from_destination, source, destination, ...job }, i) =>
+      ({ ...job, name: jobs[i].name, source: destination, destination: source }));
+    bkEditShow({ isNew: true, name: `${name} restore`, spec });
+  }
+
+  function bkEditFailed(message) {
+    $("bkEditError").hidden = !message;
+    $("bkEditError").textContent = message;
+    if (message) $("bkEditError").scrollIntoView({ block: "nearest" });
+  }
+
+  async function bkEditMode(mode) {
+    const { edit } = bk;
+    if (mode === edit.mode) return;
+    try {
+      if (mode === "text") edit.text = (await bkApi("/convert", { method: "POST", body: { spec: edit.spec, text: edit.text } })).text;
+      else edit.spec = (await bkApi("/convert", { method: "POST", body: { text: edit.text } })).spec;
+      edit.mode = mode;
+      bkEditFailed("");
+      bkEditRender();
+    } catch (error) {
+      bkEditFailed(error.message);
+    }
+  }
+
+  /** Set a value of the edited config; an empty one is left out of the file. `at`: such as "defaults.workers" or "jobs.0.name". */
+  function bkEditSet(at, value) {
+    const keys = at.split(".");
+    const last = keys.pop();
+    let target = bk.edit.spec;
+    for (const key of keys) target = target[key] ??= {};
+    if (value === "" || value == null || (Array.isArray(value) && !value.length)) delete target[last];
+    else target[last] = value;
+  }
+  const bkList = text => text.split(",").map(s => s.trim()).filter(Boolean);
+
+  function bkEditRender() {
+    const { edit } = bk;
+    for (const [id, mode] of [["bkModeForm", "form"], ["bkModeText", "text"]]) {
+      $(id).classList.toggle("active", edit.mode === mode);
+      $(id).setAttribute("aria-pressed", String(edit.mode === mode));
+    }
+    const value = v => escapeHtml(v ?? "");
+    const nameField = edit.isNew ? `<div class="bk-fields" style="margin-top:12px"><label class="wide">Name
+      <input value="${value(edit.name)}" oninput="bk.edit.name = this.value" placeholder="Weekly USB backup"></label></div>` : "";
+    if (edit.mode === "text") {
+      $("bkEditBody").innerHTML = `${nameField}<p class="muted" style="font-size:13px">The same format as supercopy's, but both source and destination
+        can be a full local path or <code>[user@]host:/path</code>.</p>
+        <textarea spellcheck="false" aria-label="YAML" oninput="bk.edit.text = this.value">\n${value(edit.text)}</textarea>`;
+      return;
+    }
+
+    const { spec } = edit;
+    const defaults = spec.defaults || {};
+    const ssh = spec.ssh || {};
+    const text = (label, at, current, { list = false, hint = "", places = false, wide = false } = {}) =>
+      `<label class="${wide ? "wide" : ""}">${label}<input value="${value(list ? (current || []).join(", ") : current)}" placeholder="${escapeHtml(hint)}"
+        ${places ? `list="bkPlaces"` : ""} oninput="bkEditSet('${at}', ${list ? "bkList(this.value)" : "this.value.trim()"})"></label>`;
+    const check = (label, at, current) =>
+      `<label class="check"><input type="checkbox" ${current ? "checked" : ""} onchange="bkEditSet('${at}', this.checked)"><span>${label}</span></label>`;
+    const jobs = spec.jobs.map((job, i) => {
+      const mirror = job.delete_from_destination;
+      return `<div class="bk-job"><div class="bk-fields">
+        ${text("Source", `jobs.${i}.source`, job.source, { hint: "/mnt/MEDIA/Movies or nas:/Movies", places: true, wide: true })}
+        ${text("Destination", `jobs.${i}.destination`, job.destination, { hint: "/mnt/usb/DRIVE/Movies or nas:/Movies", places: true, wide: true })}
+        ${text("Name", `jobs.${i}.name`, job.name, { hint: "the source folder's name" })}
+        <label>Delete extras<select onchange="bkEditSet('jobs.${i}.delete_from_destination', { yes: true, no: false }[this.value])">
+          <option value="">as set below</option><option value="yes" ${mirror === true ? "selected" : ""}>yes (mirror)</option>
+          <option value="no" ${mirror === false ? "selected" : ""}>no</option></select></label>
+        ${text("Also exclude", `jobs.${i}.exclude`, job.exclude, { list: true, hint: "*.tmp, @eaDir" })}
+        <button class="bk-ghost" onclick="bk.edit.spec.jobs.splice(${i}, 1); bkEditRender()">Remove</button>
+      </div></div>`;
+    }).join("");
+
+    $("bkEditBody").innerHTML = `${nameField}
+      <h3>What to copy</h3>
+      ${jobs || `<p class="muted">Nothing yet. Add the folders to copy.</p>`}
+      <button class="bk-ghost" onclick="bk.edit.spec.jobs.push({ source: '', destination: '' }); bkEditRender()">+ Add a folder</button>
+      <details ${edit.folders || !spec.jobs.length ? "open" : ""}><summary>Add several folders from one place</summary>
+        <div class="bk-fields" style="margin-top:8px">
+          <label class="wide">From<input id="bkFrom" list="bkPlaces" value="${value(edit.from)}" oninput="bk.edit.from = this.value.trim()"
+            placeholder="/mnt/MEDIA or nas:/mnt/MEDIA"></label>
+          <label class="wide">To<input id="bkTo" list="bkPlaces" value="${value(edit.to)}" oninput="bk.edit.to = this.value.trim()"
+            placeholder="/mnt/usb/DRIVE or nas:/backups"></label>
+          <button class="bk-ghost" id="bkBrowse" onclick="bkEditBrowse()">List folders</button>
+        </div>
+        ${edit.folders ? `<div class="bk-pick">${edit.folders.map((f, i) =>
+          `<label class="check"><input type="checkbox" data-folder="${i}"> ${escapeHtml(f)}</label>`).join("") || `<p class="muted">No folders there.</p>`}</div>
+          <button class="bk-ghost" onclick="bkEditAddFolders()">Add the checked folders</button>` : ""}
+      </details>
+      <h3>For all of them</h3>
+      ${check("Mirror: delete what is on the destination but not in the source", "defaults.delete_from_destination", defaults.delete_from_destination)}
+      ${check(`Delete before copying <span class="muted">(for a nearly full drive; otherwise deletes come last, which is safer)</span>`,
+        "defaults.delete_first", defaults.delete_first)}
+      <div class="bk-fields" style="margin-top:10px">
+        ${text("Exclude", "defaults.exclude", defaults.exclude, { list: true, hint: "*.tmp, .DS_Store", wide: true })}
+        <label>Files copied at once<input type="number" min="1" max="64" value="${value(defaults.workers)}" placeholder="1, or 4 over SSH"
+          oninput="bkEditSet('defaults.workers', this.value && Number(this.value))"></label>
       </div>
-      ${folders.length ? `<ul class="bk-folders">${folders.join("")}</ul>` : ""}
-      ${running && !progress ? `<p class="muted" style="font-size:13px">${scan?.current ? `Scanning ${escapeHtml(scan.current)}…` : "Comparing path and size…"}</p>` : ""}
-      ${preflight?.fits === false
-        ? `<div class="bk-banner warn" style="margin-bottom:10px"><span>Preflight needs ${bkBytes(preflight.bytesToCopy)} but the destination has ${bkBytes(preflight.avail)} free.</span></div>`
-        : ""}`;
+      <details ${ssh.identity_files || ssh.insecure_ignore_host_key ? "open" : ""}><summary>SSH</summary>
+        <p class="muted" style="font-size:13px">For places like <code>nas:/path</code>. Hosts, users and keys come from the server's SSH folder
+          (<code>config</code>, <code>known_hosts</code> and <code>id_*</code> files). There are more options in the YAML.</p>
+        <div class="bk-fields">${text("Key files", "ssh.identity_files", ssh.identity_files, { list: true, hint: "~/.ssh/id_ed25519", wide: true })}</div>
+        ${check(`Don't check host keys <span class="muted">(only on a trusted network)</span>`, "ssh.insecure_ignore_host_key", ssh.insecure_ignore_host_key)}
+      </details>`;
+  }
+
+  async function bkEditBrowse() {
+    const { edit } = bk;
+    $("bkBrowse").disabled = true;
+    $("bkBrowse").textContent = "Listing…";
+    try {
+      edit.folders = (await bkApi("/browse", { method: "POST", body: { path: edit.from, ssh: edit.spec.ssh } })).folders;
+      bkEditFailed("");
+    } catch (error) {
+      edit.folders = null;
+      bkEditFailed(error.message);
+    }
+    if (edit === bk.edit && edit.mode === "form") bkEditRender();
+  }
+
+  function bkEditAddFolders() {
+    const { edit } = bk;
+    if (!edit.to) return bkEditFailed("Fill in where the folders go to.");
+    const join = (place, name) => (/[/:]$/.test(place) ? place + name : `${place}/${name}`);
+    for (const input of $("bkEditBody").querySelectorAll("[data-folder]:checked")) {
+      const name = edit.folders[input.dataset.folder];
+      edit.spec.jobs.push({ name, source: join(edit.from, name), destination: join(edit.to, name) });
+    }
+    edit.folders = null;
+    bkEditFailed("");
+    bkEditRender();
+  }
+
+  async function bkEditSave() {
+    const { edit } = bk;
+    const name = edit.name.trim();
+    if (!name) return bkEditFailed("Give the backup a name.");
+    try {
+      await bkApi(`/configs/${encodeURIComponent(name)}`, {
+        method: "PUT", body: { create: edit.isNew, ...(edit.mode === "text" ? { text: edit.text } : { spec: edit.spec }) }
+      });
+      $("bkEdit").close();
+      delete bk.checks[name];
+      await bkLoadConfigs();
+    } catch (error) {
+      bkEditFailed(error.message);
+    }
   }
 
   /* ---------- Subtitles and Daemon ---------- */

@@ -26,7 +26,7 @@ import { REVIEW_STATUSES, matchingFor, reviewStatus } from "./lib/matching.js";
 import { findSubtitles, matchPercent, ownsFolder, planInfo } from "./lib/sidecars.js";
 import { safeName, sanitizeTree } from "./lib/safe-names.js";
 import { applyFix, folderClash, libraryRelative, mergeFolders, mergeInto, mergeLeftovers, moveFolder, splitVideos } from "./lib/relocate.js";
-import { createBackupRouter } from "./lib/backup.js";
+import { createBackupRouter } from "./lib/backup/routes.js";
 import { subtitleFetch } from "./lib/daemon/jobs/subtitle-fetch.js";
 import { canFetch, subtitleScan } from "./lib/daemon/jobs/subtitle-scan.js";
 import { subtitleSync } from "./lib/daemon/jobs/subtitle-sync.js";
@@ -161,14 +161,16 @@ if (DEV) {
 
 app.use(express.static(PUBLIC_DIR));
 
-// Backup tab: copy folders between the media drive and USB drives.
+// Backup tab: runs the backups in configs/backups, between the media drive, USB drives and other computers.
 const BACKUP_SOURCE_BASE = process.env.BACKUP_SOURCE_BASE || "/mnt/MEDIA";
 const BACKUP_MOUNT_BASE = process.env.BACKUP_MOUNT_BASE || "/mnt/usb";
-app.use("/api/backup", createBackupRouter({
+app.use("/api/backup", await createBackupRouter({
   sourceBase: BACKUP_SOURCE_BASE,
   mountBase: BACKUP_MOUNT_BASE,
-  lockFolders: (folders, signal) => locks.acquire(folders, "A copy from a USB drive", { long: true, patient: true, signal }),
-  onFilesRestored: async files => {
+  configDir: path.join(CONFIG_DIR, "backups"),
+  dataDir: DATA_DIR,
+  lockFolders: (folders, signal) => locks.acquire(folders, "A copy to the media drive", { long: true, patient: true, signal }),
+  onMediaChanged: async files => {
     for (const folder of showFoldersOf(files)) await rescanShow(folder);
   }
 }));

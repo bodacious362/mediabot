@@ -8,10 +8,10 @@
 # OPENSUBTITLES_PASSWORD for a higher daily limit. OPENSUBTITLES_API_KEY can be
 # several keys separated by commas: when one is used up, the next is used. DAEMON=off turns the daemon off.
 services:
-  filebot-ui:
+  mediabot:
     build: .
-    image: filebot-ui
-    container_name: filebot-ui
+    image: mediabot
+    container_name: mediabot
     restart: unless-stopped
     init: true
     # Time for the daemon to stop what it is doing.
@@ -50,3 +50,10 @@ services:
       - /run/udev:/run/udev:ro
       - /run/systemd/system:/run/systemd/system:ro
       - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    networks:
+      - homebase_network
+
+networks:
+  homebase_network:
+    name: homebase_network
+    external: true

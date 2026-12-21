@@ -7,6 +7,11 @@
 # To download subtitles: OPENSUBTITLES_API_KEY, and OPENSUBTITLES_USERNAME and
 # OPENSUBTITLES_PASSWORD for a higher daily limit. OPENSUBTITLES_API_KEY can be
 # several keys separated by commas: when one is used up, the next is used. DAEMON=off turns the daemon off.
+#
+# Backups to or from other computers: put an SSH key without a passphrase (id_ed25519), known_hosts and
+# optionally a config file in ./ssh, or in the folder BACKUP_SSH_DIR names, readable by PUID. To add a host:
+#   ssh-keyscan HOST >> ssh/known_hosts   (and compare the key's fingerprint with the host's)
+# For a key with a passphrase set SUPERCOPY_SSH_PASSPHRASE; for a password SUPERCOPY_SSH_PASSWORD.
 services:
   filebot-ui:
     build: .
@@ -29,11 +34,13 @@ services:
     environment:
       PORT: 3000
       TZ: ${TZ:-Etc/UTC}
+      BACKUP_SSH_DIR: /app/ssh
     ports:
       - "${PORT:-3000}:3000"
     volumes:
       - ./data:/app/data
       - ./configs:/app/configs
+      - ${BACKUP_SSH_DIR:-./ssh}:/app/ssh:ro
 
       # Same paths inside and outside: saved matches, plans and configs hold full paths.
       # rslave: drives mounted on the host later show up in the container.

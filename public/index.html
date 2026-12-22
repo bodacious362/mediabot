@@ -858,6 +858,12 @@
     </div>
   </dialog>
 
+<dialog id="bkHostDialog" class="clash small">
+    <h2>New server</h2>
+    <div id="bkHostBody"></div>
+    <div class="bk-actions"><button onclick="$('bkHostDialog').close()">Not now</button></div>
+  </dialog>
+
 <dialog id="bkKeyDialog" class="clash small">
     <h2>SSH key of <span id="bkKeyName"></span></h2>
     <div class="bk-head"><strong>Public key</strong><button class="bk-ghost" onclick="bkCopyText('bkKeyText', this)">Copy</button></div>
@@ -3834,6 +3840,43 @@
     return data;
   }
 
+  // After a run: the servers it could not log in to because their keys are not trusted yet.
+  async function bkOfferHostKeys() {
+    let pending = [];
+    try {
+      ({ pending } = await bkApi("/host-keys"));
+    } catch {
+      return;
+    }
+    if (!pending.length || $("bkHostDialog").open) return;
+    const body = $("bkHostBody");
+    body.replaceChildren();
+    for (const key of pending) {
+      const box = document.createElement("div");
+      box.className = "bk-head";
+      const text = document.createElement("p");
+      text.className = "muted";
+      text.style.fontSize = "13px";
+      text.textContent = `${key.alias}${key.host !== key.alias ? ` (${key.host}${key.port !== 22 ? `:${key.port}` : ""})` : ""} has never been connected to. Its ${key.type} key has the fingerprint ${key.fingerprint}. Add it to the trusted hosts if this is the server you expect.`;
+      const add = document.createElement("button");
+      add.className = "go";
+      add.textContent = "Trust this server";
+      add.onclick = async () => {
+        add.disabled = true;
+        try {
+          await bkApi("/host-keys", { method: "POST", body: { id: key.id, fingerprint: key.fingerprint } });
+          box.replaceChildren(`${key.alias} is trusted now. Run the backup again.`);
+        } catch (error) {
+          bkSetError(error.message);
+          add.disabled = false;
+        }
+      };
+      box.append(text, add);
+      body.append(box);
+    }
+    $("bkHostDialog").showModal();
+  }
+
   function bkBytes(n) {
     if (n == null || Number.isNaN(n)) return "—";
     const units = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -4192,6 +4235,7 @@
       bkLoadConfigs();
       bkLoadDrives({ silent: true });
       Object.keys(bk.history).forEach(bkLoadHistory);
+      if (status === "error") bkOfferHostKeys();
     });
     bkRender();
   }

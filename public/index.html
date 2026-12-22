@@ -603,6 +603,21 @@
     .bk-fields .wide { grid-column: span 2; }
     .bk-job { padding: 10px 12px; margin-bottom: 8px; background: #1f2937; border: 1px solid #374151; border-radius: 8px; }
     .bk-pick { display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 180px; overflow: auto; margin: 10px 0; }
+    .bk-diff { margin-bottom: 8px; padding: 9px 12px; background: #111827; border: 1px solid #374151; border-radius: 6px; }
+    .bk-diff.same { display: flex; gap: 14px; font-size: 14px; }
+    .bk-diff summary { display: flex; align-items: center; gap: 6px 14px; cursor: pointer; }
+    .bk-diff summary::before { content: "▸"; color: #9ca3af; }
+    .bk-diff[open] > summary::before { content: "▾"; }
+    .bk-diff .name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+    .bk-diff summary .bk-meta { flex: 1; margin: 0; }
+    .bk-diff summary button { flex: none; }
+    .bk-diff.folder { margin: 8px 0 0; padding: 7px 10px; background: #1f2937; font-size: 14px; }
+    .bk-diff ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 340px; overflow: auto; font-size: 13px; }
+    .bk-diff li { display: flex; gap: 10px; padding: 3px 0; border-top: 1px dashed #374151; }
+    .bk-diff li .kind { flex: none; width: 60px; }
+    .bk-diff li .path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .bk-note { margin-top: 8px; font-size: 13px; }
+    .bk-key { margin: 6px 0 14px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; resize: vertical; }
     .bk-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .bk-actions button { width: auto; margin: 0; background: #374151; }
     .bk-actions button.go { background: #2563eb; }
@@ -823,6 +838,7 @@
       <div id="bkXfer"></div>
       <pre class="bk-log" id="bkLog"></pre>
     </div>
+    <div class="panel" id="bkCompare" hidden></div>
     <div class="panel">
       <div class="bk-head">
         <h2>USB drives</h2>
@@ -840,6 +856,16 @@
       <button onclick="bkRunStart(true)">Preview</button>
       <button id="bkRunGo" class="go" onclick="bkRunStart(false)"></button>
     </div>
+  </dialog>
+
+<dialog id="bkKeyDialog" class="clash small">
+    <h2>SSH key of <span id="bkKeyName"></span></h2>
+    <div class="bk-head"><strong>Public key</strong><button class="bk-ghost" onclick="bkCopyText('bkKeyText', this)">Copy</button></div>
+    <textarea id="bkKeyText" class="bk-key" rows="3" readonly aria-label="Public key"></textarea>
+    <div class="bk-head"><span id="bkKeyHosts" class="muted"></span><button class="bk-ghost" onclick="bkCopyText('bkKeyCommand', this)">Copy</button></div>
+    <textarea id="bkKeyCommand" class="bk-key" rows="5" readonly aria-label="Command that allows the key"></textarea>
+    <p class="muted" style="font-size:13px">Then use Check on the backup. The private key stays on the server and is only used for this backup.</p>
+    <div class="bk-actions"><button onclick="$('bkKeyDialog').close()">Close</button></div>
   </dialog>
 
 <dialog id="bkEdit" class="clash">
@@ -3785,7 +3811,8 @@
     loadingDrives: true,
     busyDrive: "",
     history: {}, // drive → entries, for those that are open
-    run: null, // { id, config, dryRun, status, jobs }
+    run: null, // { id, config, dryRun, status, jobs, folder }
+    compare: null, // what a preview found: { config, jobs: [{ name, folders, ... }], tooSmall, open: Set, synced: Set }
     scan: null,
     preflight: null,
     progress: null,
@@ -3976,6 +4003,8 @@
         <button class="bk-ghost" onclick="bkEditOpen(${i})" ${inUse}>Edit</button>
         <button class="bk-ghost" onclick="bkEditReverse(${i})" ${config.error ? "disabled" : ""}
           title="Create a backup config that copies the other way">Create restore</button>
+        <button class="bk-ghost" onclick="bkSshKey(${i})"
+          title="A key of its own for this backup, to log in to other computers">${config.sshKey ? "SSH key" : "Create SSH key"}</button>
         <button class="bk-ghost" onclick="bkDelete(${i})" ${inUse}>Delete</button>
       </div>
     </div>`;
@@ -3994,12 +4023,39 @@
     bkRender();
   }
 
+  async function bkSshKey(index) {
+    const config = bk.configs[index];
+    try {
+      config.sshKey ||= (await bkApi(`/configs/${encodeURIComponent(config.name)}/ssh-key`, { method: "POST" })).publicKey;
+    } catch (error) {
+      return bkSetError(error.message);
+    }
+    bkRender();
+    const hosts = [...new Set(config.jobs.flatMap(job => job.hosts))];
+    $("bkKeyName").textContent = config.name;
+    $("bkKeyText").value = config.sshKey;
+    $("bkKeyCommand").value = `mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '${config.sshKey}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
+    $("bkKeyHosts").textContent = hosts.length ? `Run this once on ${hosts.join(", ")}, as the user the backup logs in as:`
+      : "This backup has no remote folder yet. For one, run this once on the other computer, as the user the backup logs in as:";
+    $("bkKeyDialog").showModal();
+  }
+
+  async function bkCopyText(id, button) {
+    const field = $(id);
+    field.select();
+    // The clipboard API only exists on https and localhost.
+    const copied = navigator.clipboard ? await navigator.clipboard.writeText(field.value).then(() => true, () => false) : document.execCommand("copy");
+    button.textContent = copied ? "Copied ✓" : "Press Ctrl+C";
+    setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  }
+
   async function bkDelete(index) {
-    const { name } = bk.configs[index];
-    if (!confirm(`Delete the backup config "${name}"? The files it copied stay.`)) return;
+    const { name, sshKey } = bk.configs[index];
+    if (!confirm(`Delete the backup config "${name}"${sshKey ? " and its SSH key" : ""}? The files it copied stay.`)) return;
     try {
       await bkApi(`/configs/${encodeURIComponent(name)}`, { method: "DELETE" });
       delete bk.checks[name];
+      bkForgetComparison(name);
     } catch (error) {
       bkSetError(error.message);
     }
@@ -4037,6 +4093,7 @@
     }).join("")}</ul>`;
 
     bkRenderProgress();
+    bkRenderCompare();
   }
 
   /* Running */
@@ -4082,8 +4139,9 @@
     try {
       const jobs = options.jobs || bk.configs.find(c => c.name === config).jobs.map(job => job.name);
       const { id } = await bkApi("/runs", { method: "POST", body: { config, ...options, jobs } });
-      bkFollow({ id, config, dryRun: !!options.dryRun, status: "running", jobs });
-      $("bkProgress").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (options.folder === undefined) bkForgetComparison(options.dryRun ? null : config);
+      bkFollow({ id, config, dryRun: !!options.dryRun, status: "running", jobs, folder: options.folder });
+      if (options.folder === undefined) $("bkProgress").scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (error) {
       bkSetError(error.message);
     }
@@ -4125,9 +4183,11 @@
     on("preflight", data => { bk.preflight = data; bkRenderProgress(); });
     on("progress", data => { bk.progress = data; bkRenderProgress(); });
     on("line", bkAppendLog);
-    on("done", ({ status }) => {
+    on("done", async ({ status }) => {
       source.close();
       run.status = status;
+      if (run.folder !== undefined && status === "done") bk.compare?.synced.add(`${run.jobs[0]}/${run.folder}`);
+      if (run.dryRun && status !== "cancelled") await bkLoadComparison(run);
       bkRender();
       bkLoadConfigs();
       bkLoadDrives({ silent: true });
@@ -4164,7 +4224,8 @@
     $("bkProgress").hidden = !run;
     if (!run) return;
     const running = bkRunning();
-    $("bkRunTitle").textContent = `${run.dryRun ? "Preview of" : "Run of"} ${run.config}`;
+    $("bkRunTitle").textContent = run.folder !== undefined
+      ? `Sync of ${run.jobs[0]}${run.folder ? ` / ${run.folder}` : ""}` : `${run.dryRun ? "Preview of" : "Run of"} ${run.config}`;
     $("bkStop").hidden = !running;
     $("bkStop").disabled = stopping;
     $("bkClear").hidden = running;
@@ -4211,10 +4272,105 @@
     });
 
     $("bkXfer").innerHTML = `<div class="bk-total">${total}</div><ul class="bk-folders">${rows.join("")}</ul>` +
-      (preflight?.tooSmall || []).map(p => `<div class="bk-banner warn" style="margin-bottom:10px"><span>${escapeHtml(p.place)}: needs ` +
+      bkSpaceWarnings(preflight?.tooSmall);
+  }
+
+  function bkSpaceWarnings(places = []) {
+    return places.map(p => `<div class="bk-banner warn" style="margin-bottom:10px"><span>${escapeHtml(p.place)}: needs ` +
         `${bkBytes(p.needed)}, but only ${bkBytes(p.free)} is free.` +
         (p.freed ? ` The ${bkBytes(p.freed)} to delete is only freed after copying; “Delete before copying” in the config changes that.` : "") +
         `</span></div>`).join("");
+  }
+
+  /* What a preview found */
+
+  const BK_FILES_SHOWN = 300;
+
+  function bkForgetComparison(config) {
+    if (!config || bk.compare?.config === config) bk.compare = null;
+  }
+
+  async function bkLoadComparison(run) {
+    try {
+      const { jobs } = await bkApi(`/runs/${run.id}/differences`);
+      bk.compare = { config: run.config, jobs, tooSmall: bk.preflight?.tooSmall || [], open: new Set(), synced: new Set() };
+      // With errors, the log stays as well.
+      if (run.status === "done" && bk.run === run) bk.run = null;
+    } catch (error) {
+      bkSetError(error.message);
+    }
+  }
+
+  // The list is drawn anew when something changes, so what is open is kept here.
+  function bkToggleOpen(details, key) {
+    const { open } = bk.compare;
+    if (details.open === open.has(key)) return;
+    if (details.open) open.add(key);
+    else open.delete(key);
+    bkRenderCompare();
+  }
+
+  function bkSync(event, j, f) {
+    event.preventDefault(); // it is in a <summary>: don't open or close that
+    const { config, jobs } = bk.compare;
+    const { name, folders } = jobs[j];
+    const { folder, copies, copyBytes, deletes, deleteBytes } = folders[f];
+    const what = folder ? `"${folder}"` : `the files directly in ${name}`;
+    if (deletes && !confirm(`Sync ${what}?\n\n${bkPlural(copies, "file")} copied (${bkBytes(copyBytes)})\n` +
+      `${bkPlural(deletes, "file")} DELETED from the destination (${bkBytes(deleteBytes)})`)) return;
+    bkStart(config, { jobs: [name], folder });
+  }
+
+  const bkCounts = ({ copies, copyBytes, deletes, deleteBytes, conflicts }) => [
+    copies && `<span>${copies} to copy (${bkBytes(copyBytes)})</span>`,
+    deletes && `<span class="bk-red">${deletes} to delete (${bkBytes(deleteBytes)})</span>`,
+    conflicts && `<span class="bk-warn">${bkPlural(conflicts, "conflict")}</span>`
+  ].filter(Boolean).join("");
+
+  function bkDifference({ type, path, size, oldSize, reason }) {
+    const [label, cls] = { new: ["new", "bk-ok"], changed: ["changed", "bk-warn"], delete: ["delete", "bk-red"], conflict: ["conflict", "bk-warn"] }[type];
+    const note = type === "conflict" ? `left as it is: ${escapeHtml(reason)}` : type === "changed" ? `${bkBytes(oldSize)} → ${bkBytes(size)}` : bkBytes(size);
+    return `<li><span class="kind ${cls}">${label}</span><span class="path">${escapeHtml(path)}</span><span class="muted">${note}</span></li>`;
+  }
+
+  function bkRenderCompare() {
+    const { compare } = bk;
+    $("bkCompare").hidden = !compare;
+    if (!compare) return;
+    const { open, synced } = compare;
+    const running = bkRunning();
+    const sections = compare.jobs.map((job, j) => {
+      const isSynced = group => synced.has(`${job.name}/${group.folder}`);
+      const left = job.folders.filter(group => !isSynced(group));
+      const sum = key => left.reduce((total, group) => total + group[key], 0);
+      const note = job.deletesSkipped ? `<div class="bk-warn bk-note">Nothing would be deleted: ${escapeHtml(job.deletesSkipped)}</div>` : "";
+      if (!job.folders.length) {
+        return `<div class="bk-diff same"><span class="name">${escapeHtml(job.name)}</span><span class="bk-ok">✓ no differences</span></div>${note}`;
+      }
+      const jobKey = `job ${j}`;
+      const folders = !open.has(jobKey) ? "" : job.folders.map((group, f) => {
+        const key = `${j}/${f}`;
+        const current = running && bk.run.folder === group.folder && bk.run.config === compare.config && bk.run.jobs[0] === job.name;
+        const button = isSynced(group) ? `<span class="bk-ok">Synced ✓</span>`
+          : job.canSync && (group.copies || group.deletes || !group.files.length)
+            ? `<button class="bk-ghost primary" onclick="bkSync(event, ${j}, ${f})" ${running ? "disabled" : ""}>${current ? "Syncing…" : "Sync"}</button>` : "";
+        const more = group.files.length - BK_FILES_SHOWN;
+        return `<details class="bk-diff folder" ${open.has(key) ? "open" : ""} ontoggle="bkToggleOpen(this, '${key}')">
+          <summary><span class="name">${group.folder ? escapeHtml(group.folder) : `<em>Files directly in ${escapeHtml(job.name)}</em>`}</span>
+            <span class="bk-meta">${bkCounts(group) || "<span>empty folders</span>"}</span>${button}</summary>
+          ${open.has(key) ? `<ul>${group.files.slice(0, BK_FILES_SHOWN).map(bkDifference).join("")}${more > 0 ? `<li class="muted">and ${more} more</li>` : ""}</ul>` : ""}
+        </details>`;
+      }).join("");
+      return `<details class="bk-diff" ${open.has(jobKey) ? "open" : ""} ontoggle="bkToggleOpen(this, '${jobKey}')">
+        <summary><span class="name">${escapeHtml(job.name)}</span><span class="bk-meta">${left.length
+          ? `<span>${bkPlural(left.length, "folder")}</span>${bkCounts({
+            copies: sum("copies"), copyBytes: sum("copyBytes"), deletes: sum("deletes"), deleteBytes: sum("deleteBytes"), conflicts: sum("conflicts")
+          })}` : `<span class="bk-ok">all synced ✓</span>`}</span></summary>${note}${folders}</details>`;
+    }).join("");
+    $("bkCompare").innerHTML = `<div class="bk-head"><h2>Differences in ${escapeHtml(compare.config)}</h2>
+        <button class="bk-ghost" onclick="bk.compare = null; bkRenderCompare()">Close</button></div>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">The preview changed nothing. Open a section to see its folders; Sync brings only that folder up to date.</p>
+      ${sections}${bkSpaceWarnings(compare.tooSmall)}`;
   }
 
   /* The editor */
@@ -4356,7 +4512,7 @@
     $("bkBrowse").disabled = true;
     $("bkBrowse").textContent = "Listing…";
     try {
-      edit.folders = (await bkApi("/browse", { method: "POST", body: { path: edit.from, ssh: edit.spec.ssh } })).folders;
+      edit.folders = (await bkApi("/browse", { method: "POST", body: { path: edit.from, ssh: edit.spec.ssh, config: edit.isNew ? undefined : edit.name } })).folders;
       bkEditFailed("");
     } catch (error) {
       edit.folders = null;
@@ -4387,6 +4543,7 @@
         method: "PUT", body: { create: edit.isNew, ...(edit.mode === "text" ? { text: edit.text } : { spec: edit.spec }) }
       });
       $("bkEdit").close();
+      bkForgetComparison(name);
       delete bk.checks[name];
       await bkLoadConfigs();
     } catch (error) {

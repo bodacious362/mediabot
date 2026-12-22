@@ -1,0 +1,59 @@
+# Start:   docker compose up -d --build
+# Logs:    docker compose logs -f
+# Stop:    docker compose down
+#
+# Settings come from .env (TMDB_API_KEY, BACKUP_SOURCE_BASE, BACKUP_MOUNT_BASE,
+# and optionally PORT, PUID, PGID, TZ).
+# To download subtitles: OPENSUBTITLES_API_KEY, and OPENSUBTITLES_USERNAME and
+# OPENSUBTITLES_PASSWORD for a higher daily limit. OPENSUBTITLES_API_KEY can be
+# several keys separated by commas: when one is used up, the next is used. DAEMON=off turns the daemon off.
+#
+# Backups to or from other computers: put an SSH key without a passphrase (id_ed25519), known_hosts and
+# optionally a config file in ./ssh, or in the folder BACKUP_SSH_DIR names, readable by PUID. To add a host:
+#   ssh-keyscan HOST >> ssh/known_hosts   (and compare the key's fingerprint with the host's)
+# For a key with a passphrase set SUPERCOPY_SSH_PASSPHRASE; for a password SUPERCOPY_SSH_PASSWORD.
+services:
+  mediabot:
+    build: .
+    image: mediabot
+    container_name: mediabot
+    restart: unless-stopped
+    init: true
+    # Time for the daemon to stop what it is doing.
+    stop_grace_period: 30s
+    # Owner of the media files. Must also be the user auto_usb/set-up.sh was run by,
+    # which is the one allowed to mount USB drives.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default AppArmor profile blocks D-Bus, which the Backup tab's
+      # mount/unmount buttons need. Remove this line if you don't use them.
+      - apparmor:unconfined
+    env_file: .env
+    environment:
+      PORT: 3000
+      TZ: ${TZ:-Etc/UTC}
+      BACKUP_SSH_DIR: /app/ssh
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ./data:/app/data
+      - ./configs:/app/configs
+      - ${BACKUP_SSH_DIR:-./ssh}:/app/ssh:ro
+
+      # Same paths inside and outside: saved matches, plans and configs hold full paths.
+      # rslave: drives mounted on the host later show up in the container.
+      # - type: bind
+      #   source: ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
+      #   target: ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
+      #   bind: { propagation: rslave, create_host_path: false }
+      # - type: bind
+      #   source: ${BACKUP_MOUNT_BASE:-/mnt/usb}
+      #   target: ${BACKUP_MOUNT_BASE:-/mnt/usb}
+      #   bind: { propagation: rslave, create_host_path: false }
+
+      # Backup tab: find USB drives, and ask the host's systemd to (un)mount them.
+      - /run/udev:/run/udev:ro
+      - /run/systemd/system:/run/systemd/system:ro
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket

@@ -13,10 +13,10 @@
 #   ssh-keyscan HOST >> ssh/known_hosts   (and compare the key's fingerprint with the host's)
 # For a key with a passphrase set SUPERCOPY_SSH_PASSPHRASE; for a password SUPERCOPY_SSH_PASSWORD.
 services:
-  filebot-ui:
+  mediabot:
     build: .
-    image: filebot-ui
-    container_name: filebot-ui
+    image: mediabot
+    container_name: mediabot
     restart: unless-stopped
     init: true
     # Time for the daemon to stop what it is doing.
@@ -44,14 +44,14 @@ services:
 
       # Same paths inside and outside: saved matches, plans and configs hold full paths.
       # rslave: drives mounted on the host later show up in the container.
-      - type: bind
-        source: ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
-        target: ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
-        bind: { propagation: rslave, create_host_path: false }
-      - type: bind
-        source: ${BACKUP_MOUNT_BASE:-/mnt/usb}
-        target: ${BACKUP_MOUNT_BASE:-/mnt/usb}
-        bind: { propagation: rslave, create_host_path: false }
+      # - type: bind
+      #   source: ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
+      #   target: ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
+      #   bind: { propagation: rslave, create_host_path: false }
+      # - type: bind
+      #   source: ${BACKUP_MOUNT_BASE:-/mnt/usb}
+      #   target: ${BACKUP_MOUNT_BASE:-/mnt/usb}
+      #   bind: { propagation: rslave, create_host_path: false }
 
       # Backup tab: find USB drives, and ask the host's systemd to (un)mount them.
       - /run/udev:/run/udev:ro

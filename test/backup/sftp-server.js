@@ -6,10 +6,14 @@ import ssh2 from "ssh2";
 const { Server, utils } = ssh2;
 const { STATUS_CODE, OPEN_MODE } = utils.sftp;
 
-/** Serves `root` as "/". `faults.failReads`: how many reads drop the connection. */
+/**
+ * Serves `root` as "/". `faults.failReads`: how many reads drop the connection.
+ * `faults.failRenames`: how many renames do.
+ * `faults.dropEvery`: drop it each time this many bytes were read or written; `faults.moved` counts them all.
+ */
 export async function startServer(root, { allowedKey }) {
   const hostKey = utils.generateKeyPairSync("ed25519");
-  const faults = { failReads: 0, logins: 0, offered: [] };
+  const faults = { failReads: 0, failRenames: 0, dropEvery: 0, moved: 0, logins: 0, offered: [] };
   const clients = new Set();
   const server = new Server({ hostKeys: [hostKey.private] }, client => {
     clients.add(client);
@@ -49,6 +53,11 @@ export async function startServer(root, { allowedKey }) {
         fail(id, e);
       }
     });
+    const moved = n => {
+      const before = faults.moved;
+      faults.moved += n;
+      if (faults.dropEvery && Math.floor(before / faults.dropEvery) !== Math.floor(faults.moved / faults.dropEvery)) client.end();
+    };
     const ok = id => sftp.status(id, STATUS_CODE.OK);
     on("REALPATH", (id, p) => sftp.name(id, [{ filename: path.posix.resolve("/", p), longname: "", attrs: {} }]));
     on("OPENDIR", (id, p) => sftp.handle(id, newHandle({ dir: real(p), names: fs.readdirSync(real(p)) })));
@@ -57,7 +66,7 @@ export async function startServer(root, { allowedKey }) {
       if (!names.length) return sftp.status(id, STATUS_CODE.EOF);
       sftp.name(id, names.splice(0, 50).map(filename => ({ filename, longname: filename, attrs: attrs(fs.lstatSync(path.join(dir, filename))) })));
     });
-    on("OPEN", (id, p, flags) => sftp.handle(id, newHandle({ fd: fs.openSync(real(p), flags & OPEN_MODE.WRITE ? "w" : "r") })));
+    on("OPEN", (id, p, flags) => sftp.handle(id, newHandle({ fd: fs.openSync(real(p), flags & OPEN_MODE.TRUNC ? "w" : flags & OPEN_MODE.WRITE ? "r+" : "r") })));
     on("FSTAT", (id, h) => sftp.attrs(id, attrs(fs.fstatSync(get(h).fd))));
     on("STAT", (id, p) => sftp.attrs(id, attrs(fs.statSync(real(p)))));
     on("LSTAT", (id, p) => sftp.attrs(id, attrs(fs.lstatSync(real(p)))));
@@ -68,11 +77,13 @@ export async function startServer(root, { allowedKey }) {
       }
       const buffer = Buffer.alloc(length);
       const n = fs.readSync(get(h).fd, buffer, 0, length, offset);
+      moved(n);
       if (n) sftp.data(id, buffer.subarray(0, n));
       else sftp.status(id, STATUS_CODE.EOF);
     });
     on("WRITE", (id, h, offset, data) => {
       fs.writeSync(get(h).fd, data, 0, data.length, offset);
+      moved(data.length);
       ok(id);
     });
     on("CLOSE", (id, h) => {
@@ -88,6 +99,10 @@ export async function startServer(root, { allowedKey }) {
     on("RMDIR", (id, p) => { fs.rmdirSync(real(p)); ok(id); });
     on("REMOVE", (id, p) => { fs.unlinkSync(real(p)); ok(id); });
     on("RENAME", (id, from, to) => {
+      if (faults.failRenames > 0) {
+        faults.failRenames -= 1;
+        return client.end();
+      }
       if (fs.existsSync(real(to))) return sftp.status(id, STATUS_CODE.FAILURE); // as plain SFTP does
       fs.renameSync(real(from), real(to));
       ok(id);
@@ -99,6 +114,7 @@ export async function startServer(root, { allowedKey }) {
   const publicKey = utils.parseKey(hostKey.private).getPublicSSH().toString("base64");
   return {
     port, faults,
+    allow: publicKey => { allowedKey = publicKey; },
     knownHost: `[127.0.0.1]:${port} ssh-ed25519 ${publicKey}\n`,
     close: () => {
       for (const client of clients) client.end();

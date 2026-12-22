@@ -1,0 +1,44 @@
+# For Windows, with Docker Desktop. The backup drives are listed under volumes.
+#
+# Start:   docker compose -f compose.windows.yaml up -d --build
+# Logs:    docker compose -f compose.windows.yaml logs -f
+# Stop:    docker compose -f compose.windows.yaml down
+#
+# Plug the drive in before Docker Desktop starts: it only sees the drives that were there then.
+# If the drive was unplugged, or the Backup tab says that it isn't there, quit Docker Desktop, run "wsl --shutdown" and start it again.
+#
+# Settings come from .env (TMDB_API_KEY, BACKUP_SOURCE_BASE, BACKUP_MOUNT_BASE,
+# and optionally PORT, PUID, PGID, TZ).
+# To download subtitles: OPENSUBTITLES_API_KEY, and OPENSUBTITLES_USERNAME and
+# OPENSUBTITLES_PASSWORD for a higher daily limit. OPENSUBTITLES_API_KEY can be
+# several keys separated by commas: when one is used up, the next is used. DAEMON=off turns the daemon off.
+#
+# SSH: ./ssh is the container's ~/.ssh. It needs a known_hosts, and a config for host names such as "homebase".
+# The keys are made in the Backup tab, with "Create SSH key".
+services:
+  mediabot:
+    build: .
+    image: mediabot
+    container_name: mediabot
+    restart: unless-stopped
+    init: true
+    # Time for the daemon to stop what it is doing.
+    stop_grace_period: 30s
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    environment:
+      PORT: 3000
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ./data:/app/data
+      - ./configs:/app/configs
+      - ./ssh:/home/node/.ssh:ro
+
+      # Backup drives, one line each: /mnt/host/ and the drive letter in lower case (where WSL has it), then /mnt/usb/ and the name to use in the backup configs.
+      - /mnt/host/d:/mnt/usb/JK_MEDIA
+      # - /mnt/host/e:/mnt/usb/OTHER_DRIVE

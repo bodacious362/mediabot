@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { excluder } from "../../lib/backup/match.js";
 import { buildPlan, windowsNameProblem } from "../../lib/backup/plan.js";
 import { parseConfig, parseLocation, updateConfigText } from "../../lib/backup/config.js";
+import { isMissingWindowsDrive } from "../../lib/backup/drives.js";
 import { decodeFatName, encodeFatName } from "../../lib/fat-names.js";
 
 const f = size => ({ kind: "file", size });
@@ -147,4 +148,9 @@ test("config: saving the form keeps comments", () => {
   delete spec.ssh;
   assert.deepEqual(parseConfig(updateConfigText(TWO, spec)).spec, spec);
   assert.deepEqual(parseConfig(updateConfigText("", spec)).spec, spec);
+});
+
+test("a Windows drive that Docker Desktop doesn't see", () => {
+  for (const missing of ["/dev/sde[/mnt/host/d]", "/dev/sde[/run/desktop/mnt/host/e/x]"]) assert.ok(isMissingWindowsDrive(missing), missing);
+  for (const real of ["D:\\", "C:\\[/Users/me]", "/dev/sdb1", "/dev/sdb1[/mnt/hostel]"]) assert.ok(!isMissingWindowsDrive(real), real);
 });

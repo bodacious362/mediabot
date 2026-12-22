@@ -37,6 +37,8 @@ services:
       BACKUP_SSH_DIR: /app/ssh
     ports:
       - "${PORT:-3000}:3000"
+    network_mode: host
+
     volumes:
       - ./data:/app/data
       - ./configs:/app/configs

@@ -870,8 +870,12 @@
     <textarea id="bkKeyText" class="bk-key" rows="3" readonly aria-label="Public key"></textarea>
     <div class="bk-head"><span id="bkKeyHosts" class="muted"></span><button class="bk-ghost" onclick="bkCopyText('bkKeyCommand', this)">Copy</button></div>
     <textarea id="bkKeyCommand" class="bk-key" rows="5" readonly aria-label="Command that allows the key"></textarea>
+    <p id="bkKeyInfo" class="muted" style="font-size:13px"></p>
     <p class="muted" style="font-size:13px">Then use Check on the backup. The private key stays on the server and is only used for this backup.</p>
-    <div class="bk-actions"><button onclick="$('bkKeyDialog').close()">Close</button></div>
+    <div class="bk-actions">
+      <button class="bk-ghost" onclick="bkRegenerateKey()">Regenerate Key</button>
+      <button onclick="$('bkKeyDialog').close()">Close</button>
+    </div>
   </dialog>
 
 <dialog id="bkEdit" class="clash">
@@ -4066,10 +4070,13 @@
     bkRender();
   }
 
-  async function bkSshKey(index) {
+  async function bkSshKey(index, regenerate = false) {
     const config = bk.configs[index];
+    if (regenerate && !confirm(`Make a new SSH key for "${config.name}"? The old one stops working for this backup, and it stays in authorized_keys on the other computers until you remove it there.`)) return;
     try {
-      config.sshKey ||= (await bkApi(`/configs/${encodeURIComponent(config.name)}/ssh-key`, { method: "POST" })).publicKey;
+      const body = regenerate ? { regenerate: true } : undefined;
+      const { publicKey } = await bkApi(`/configs/${encodeURIComponent(config.name)}/ssh-key`, { method: "POST", ...(body && { body }) });
+      config.sshKey = publicKey;
     } catch (error) {
       return bkSetError(error.message);
     }
@@ -4077,10 +4084,18 @@
     const hosts = [...new Set(config.jobs.flatMap(job => job.hosts))];
     $("bkKeyName").textContent = config.name;
     $("bkKeyText").value = config.sshKey;
+    // The comment (the third word of the public key) names the machine it was made on.
+    const [, , comment = ""] = config.sshKey.split(/\s+/);
+    $("bkKeyInfo").textContent = comment ? `Key comment: ${comment}` : "";
     $("bkKeyCommand").value = `mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '${config.sshKey}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
     $("bkKeyHosts").textContent = hosts.length ? `Run this once on ${hosts.join(", ")}, as the user the backup logs in as:`
       : "This backup has no remote folder yet. For one, run this once on the other computer, as the user the backup logs in as:";
     $("bkKeyDialog").showModal();
+  }
+
+  function bkRegenerateKey() {
+    const index = bk.configs.findIndex(config => config.name === $("bkKeyName").textContent);
+    if (index >= 0) bkSshKey(index, true);
   }
 
   async function bkCopyText(id, button) {

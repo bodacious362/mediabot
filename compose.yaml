@@ -40,6 +40,7 @@ services:
     volumes:
       - ./data:/app/data
       - ./configs:/app/configs
+      - /mnt/MEDIA:/mnt/MEDIA
       - ${BACKUP_SSH_DIR:-./ssh}:/app/ssh:ro
 
       # Same paths inside and outside: saved matches, plans and configs hold full paths.

@@ -132,7 +132,9 @@ filter:
   lattepanda: false
 ```
 
-A server with `false` under its `SERVER_LABEL` doesn't copy that title into its media drive. This applies to copies from USB drives and from other computers. Copies onto USB drives are not filtered. Titles already on the server are left alone.
+A server with `false` under its `SERVER_LABEL` doesn't copy that title into its media drive. This applies to copies from USB drives and from other computers. Copies onto USB drives are not filtered.
+
+If the server already has a held title, the next backup run on it removes that title from its media drive. This happens for a run that isn't a dry run, and only when the listings were complete. The filter can be in the source's `info.yaml` or in the copy's own. Use a preview first if you're not sure what will go.
 
 ## Running without Docker (development)
 

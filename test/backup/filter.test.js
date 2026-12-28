@@ -73,8 +73,14 @@ test("a copy into the media drive leaves held titles alone, and copies the rest"
     "Show/info.yaml": "filter:\n  lattepanda: false\n",
     "Show/Season 1/e01.mkv": "episode"
   });
-  // What the destination already has: a held title's old copy, which must not be deleted, and a file only it has.
-  await put(dst, { "Movies/Held (2000)/old.mkv": "old", "extra.txt": "extra" });
+  // What the destination already has: a held title's copy (removed), a title held only by its own copy there
+  // (removed), and a file only it has (removed by the mirror).
+  await put(dst, {
+    "Movies/Held (2000)/old.mkv": "old",
+    "Movies/Gone (1999)/info.yaml": "filter:\n  lattepanda: false\n",
+    "Movies/Gone (1999)/Gone.mkv": "gone",
+    "extra.txt": "extra"
+  });
 
   async function run(label) {
     const { jobs } = parseConfig(JSON.stringify({ jobs: [{ name: "copy", source: src, destination: dst, delete_from_destination: true }] }));
@@ -89,9 +95,11 @@ test("a copy into the media drive leaves held titles alone, and copies the rest"
 
   const summary = await run("lattepanda");
   assert.equal(summary.ok, true);
-  assert.equal(summary.heldBack, 2);
+  assert.equal(summary.heldBack, 3);
   assert.equal(await fs.readFile(path.join(dst, "Movies/Open (2001)/Open.mkv"), "utf8"), "open");
-  assert.equal(await fs.readFile(path.join(dst, "Movies/Held (2000)/old.mkv"), "utf8"), "old", "a held title already there is kept");
+  await assert.rejects(fs.access(path.join(dst, "Movies/Held (2000)/old.mkv")), "a held title already there is removed");
+  await assert.rejects(fs.access(path.join(dst, "Movies/Gone (1999)")), "a title held by its copy there is removed");
+  assert.equal(summary.heldBack, 3);
   await assert.rejects(fs.access(path.join(dst, "Movies/Held (2000)/Held.mkv")));
   await assert.rejects(fs.access(path.join(dst, "Show")));
   await assert.rejects(fs.access(path.join(dst, "extra.txt")), "the rest of the destination is still mirrored");

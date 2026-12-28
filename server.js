@@ -27,6 +27,7 @@ import { findSubtitles, matchPercent, ownsFolder, planInfo } from "./lib/sidecar
 import { safeName, sanitizeTree } from "./lib/safe-names.js";
 import { applyFix, folderClash, libraryRelative, mergeFolders, mergeInto, mergeLeftovers, moveFolder, splitVideos } from "./lib/relocate.js";
 import { createBackupRouter } from "./lib/backup/routes.js";
+import { LABEL_PATTERN } from "./lib/backup/filter.js";
 import { subtitleFetch } from "./lib/daemon/jobs/subtitle-fetch.js";
 import { canFetch, subtitleScan } from "./lib/daemon/jobs/subtitle-scan.js";
 import { subtitleSync } from "./lib/daemon/jobs/subtitle-sync.js";
@@ -164,9 +165,15 @@ app.use(express.static(PUBLIC_DIR));
 // Backup tab: runs the backups in configs/backups, between the media drive, USB drives and other computers.
 const BACKUP_SOURCE_BASE = process.env.BACKUP_SOURCE_BASE || "/mnt/MEDIA";
 const BACKUP_MOUNT_BASE = process.env.BACKUP_MOUNT_BASE || "/mnt/usb";
+// This server's name in the filter of each title's info.yaml (filter: { LABEL: false } keeps the title off this server).
+const SERVER_LABEL = process.env.SERVER_LABEL?.trim() || null;
+if (SERVER_LABEL && !LABEL_PATTERN.test(SERVER_LABEL)) {
+  throw new Error(`SERVER_LABEL "${SERVER_LABEL}" may only have letters, digits and underscores`);
+}
 app.use("/api/backup", await createBackupRouter({
   sourceBase: BACKUP_SOURCE_BASE,
   mountBase: BACKUP_MOUNT_BASE,
+  serverLabel: SERVER_LABEL,
   configDir: path.join(CONFIG_DIR, "backups"),
   dataDir: DATA_DIR,
   lockFolders: (folders, signal) => locks.acquire(folders, "A copy to the media drive", { long: true, patient: true, signal }),
@@ -1612,6 +1619,28 @@ app.post("/api/review/subtitle-priority", changesFiles("Setting a subtitle prior
     await updateInfoYaml(folderPath, { subtitle_priority: value });
     fetchJobs.prioritise(folderPath, value);
     res.json({ value });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+}));
+
+/**
+ * Keep a title off a server: sets filter.<label> to false in its info.yaml (see lib/backup/filter.js).
+ * Answers with the title's filter: { filter }.
+ */
+app.post("/api/review/filter", changesFiles("Adding a filter", async (req, res) => {
+  try {
+    const label = String(req.body?.label || "").trim();
+    if (!LABEL_PATTERN.test(label)) throw new Error("A server's label has only letters, digits and underscores");
+    const { folderPath } = await libraryTarget(req.body || {});
+    const info = await readInfoYaml(folderPath);
+    if (!info) throw new Error("This folder has no info.yaml");
+    const current = info.filter && typeof info.filter === "object" && !Array.isArray(info.filter) ? info.filter : {};
+    if (Object.keys(current).some(key => key.toLowerCase() === label.toLowerCase())) {
+      throw new Error(`There already is a filter for ${label}`);
+    }
+    await updateInfoYaml(folderPath, { filter: { [label]: false } }, { careful: true });
+    res.json({ filter: { ...current, [label]: false } });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

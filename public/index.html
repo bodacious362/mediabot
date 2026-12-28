@@ -450,6 +450,12 @@
     .copy-actions button.preview:hover { background: #4b5563; }
     .clash-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     dialog.clash.small { width: min(620px, 94vw); }
+    .fl-list { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-direction: column; gap: 6px; }
+    .fl-list li { background: #1f2937; border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; font-size: 14px; }
+    .fl-add { display: flex; gap: 8px; align-items: center; }
+    .fl-add input { flex: 1; margin: 0; }
+    .fl-add button { width: auto; margin: 0; background: #2563eb; }
+    .fl-error { color: #f87171; font-size: 13px; min-height: 1em; margin-top: 8px; }
     .fix-season { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
     .fix-season[hidden] { display: none; } /* display: flex would otherwise win over hidden */
     .fix-season label { margin: 0; font-weight: 600; min-width: 4.5em; }
@@ -936,12 +942,28 @@
         <button id="dtReanalyse" onclick="reanalyseDetails()" title="Check only this title again: choose what to check">Re-Analyse</button>
         <button id="dtDelete" class="del" onclick="deleteDetails()">Delete</button>
         <button id="dtRefresh" onclick="refreshDetails()" title="Read info.yaml and the files again, to see new subtitles">↻ Refresh</button>
+        <button onclick="openFilters()" title="Which servers this title is kept off">Filters</button>
         <button onclick="$('details').close()">Close</button>
       </div>
     </div>
     <div class="dt-body">
       <section id="dtInfo" aria-label="info.yaml"></section>
       <section id="dtFiles" aria-label="Files"></section>
+    </div>
+  </dialog>
+
+<dialog id="filterDialog" class="clash small" aria-labelledby="flTitle">
+    <h2 id="flTitle">Filters</h2>
+    <p class="muted">A server with <code>false</code> doesn't copy this title onto its media drive. Its label is the SERVER_LABEL in that server's .env.</p>
+    <ul id="flList" class="fl-list"></ul>
+    <form id="flForm" class="fl-add" onsubmit="addFilter(event)">
+      <input id="flLabel" type="text" placeholder="Server label, e.g. lattepanda" autocomplete="off" maxlength="40"
+        pattern="[A-Za-z0-9_]+" title="Letters, digits and underscores only" required>
+      <button type="submit" class="go">Add</button>
+    </form>
+    <div id="flError" class="fl-error" role="alert"></div>
+    <div class="bk-actions">
+      <button type="button" onclick="$('filterDialog').close()">Close</button>
     </div>
   </dialog>
 
@@ -2689,6 +2711,55 @@
       note.textContent = `Could not save it: ${error.message}`;
     }
     select.disabled = false;
+  }
+
+  /* Filters: the servers a title is kept off, from the filter section of its info.yaml. */
+  let filterOf = null; // the popup whose filters the dialog shows
+
+  function renderFilters(filter) {
+    const entries = Object.entries(filter || {});
+    $("flList").innerHTML = entries.length
+      ? entries.map(([label, value]) => `<li><code>${escapeHtml(label)}</code>: ${value === false
+        ? "held back, not copied to its media drive" : "allowed"}</li>`).join("")
+      : `<li class="muted">No filters yet: every server copies this title.</li>`;
+  }
+
+  async function openFilters() {
+    const d = details;
+    if (!d) return;
+    filterOf = d;
+    $("flLabel").value = "";
+    $("flError").textContent = "";
+    $("flList").innerHTML = `<li class="muted">Reading…</li>`;
+    if (!$("filterDialog").open) $("filterDialog").showModal();
+    $("flLabel").focus();
+    try {
+      const { info } = await detailsFetch("info", d);
+      if (filterOf === d) renderFilters(info?.filter && typeof info.filter === "object" && !Array.isArray(info.filter) ? info.filter : {});
+    } catch (error) {
+      if (filterOf === d) $("flList").innerHTML = `<li class="error">${escapeHtml(error.message)}</li>`;
+    }
+  }
+
+  async function addFilter(event) {
+    event.preventDefault();
+    const d = filterOf;
+    if (!d) return;
+    const label = $("flLabel").value.trim();
+    const button = $("flForm").querySelector("button");
+    button.disabled = true;
+    $("flError").textContent = "";
+    try {
+      const { filter } = await reviewRequest("POST", "filter", { dir: d.dir, folder: d.m.folder, label });
+      if (filterOf === d) {
+        $("flLabel").value = "";
+        renderFilters(filter);
+      }
+      if (details === d) loadDetailsInfo(d); // the info.yaml shown in the popup
+    } catch (error) {
+      if (filterOf === d) $("flError").textContent = `Could not add it: ${error.message}`;
+    }
+    button.disabled = false;
   }
 
   /** Open a folder of the popup's file tree ("" is the title's own), reading it the first time. */

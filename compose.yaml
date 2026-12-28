@@ -3,7 +3,9 @@
 # Stop:    docker compose down
 #
 # Settings come from .env (TMDB_API_KEY, BACKUP_SOURCE_BASE, BACKUP_MOUNT_BASE,
-# and optionally PORT, PUID, PGID, TZ).
+# and optionally PORT, PUID, PGID, TZ, SERVER_LABEL). SERVER_LABEL names this computer in the
+# filter of each title's info.yaml (filter: { LABEL: false } keeps the title off it), letters,
+# digits and underscores only.
 # To download subtitles: OPENSUBTITLES_API_KEY, and OPENSUBTITLES_USERNAME and
 # OPENSUBTITLES_PASSWORD for a higher daily limit. OPENSUBTITLES_API_KEY can be
 # several keys separated by commas: when one is used up, the next is used. DAEMON=off turns the daemon off.

@@ -23,6 +23,8 @@ services:
     environment:
       BACKUP_SSH_DIR: /app/ssh
     volumes:
+      # The media drive, at the same path inside as outside: the Backup tab copies into it and checks it with findmnt.
+      - ${BACKUP_SOURCE_BASE:-/mnt/MEDIA}:${BACKUP_SOURCE_BASE:-/mnt/MEDIA}
       - ${BACKUP_SSH_DIR:-./ssh}:/app/ssh:ro
 
       # Same paths inside and outside: saved matches, plans and configs hold full paths.

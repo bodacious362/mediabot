@@ -1,0 +1,1 @@
+docker compose -f compose.windows.yaml up -d --build

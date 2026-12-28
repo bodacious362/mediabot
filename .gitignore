@@ -4,3 +4,4 @@ node_modules/
 !/data/.gitkeep
 /data/
 /ssh/
+/configs/

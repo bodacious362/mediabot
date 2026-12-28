@@ -5,3 +5,5 @@ node_modules/
 /data/
 /ssh/
 /configs/
+# Each server's compose file is a copy or link of compose.homebase.yaml or compose.lattepanda.yaml.
+/compose.yaml

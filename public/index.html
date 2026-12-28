@@ -592,6 +592,8 @@
     .bk-jobs li { padding: 5px 0; border-top: 1px dashed #374151; overflow-wrap: anywhere; }
     .bk-jobs .name { font-weight: 600; margin-right: 8px; }
     .bk-jobs small { display: block; font-size: 13px; }
+    .bk-jobbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .bk-jobbtns button { width: auto; margin: 0; padding: 3px 10px; font-size: 13px; }
     .bk-tag { display: inline-block; padding: 0 7px; margin-left: 6px; border-radius: 999px; font-size: 12px; background: #374151; }
     .bk-tag.red { background: #7f1d1d; }
     button.bk-ghost.primary { background: #2563eb; }
@@ -4096,15 +4098,25 @@
 
   function bkCard(config, i) {
     const check = bk.checks[config.name];
-    const jobs = config.jobs.map(job => {
+    const jobs = config.jobs.map((job, j) => {
       const result = Array.isArray(check) && check.find(c => c.name === job.name);
       const notes = result ? [] : bkMissingDrives(job).map(d => `<small class="bk-warn">USB drive ${escapeHtml(d)} is not mounted</small>`);
       if (result) {
         for (const side of ["source", "destination"]) if (result[side]) notes.push(`<small class="bk-red">${side}: ${escapeHtml(result[side])}</small>`);
         if (!notes.length) notes.push(`<small class="bk-ok">✓ source and destination can be reached</small>`);
       }
+      // A folder pair's own buttons. Sync All once a preview of it has found differences.
+      const entry = bk.compare?.config === config.name ? bk.compare.jobs.find(c => c.name === job.name) : null;
+      const canSyncAll = Boolean(entry?.canSync && entry.folders.length);
+      const busy = bkRunning() ? "disabled" : "";
+      const buttons = `<span class="bk-jobbtns">
+          <button class="bk-ghost" onclick="bkJobAction(${i}, ${j}, false)" ${busy} title="Copy this folder pair now">Run</button>
+          <button class="bk-ghost" onclick="bkJobAction(${i}, ${j}, true)" ${busy} title="Compare this folder pair. Changes nothing.">Preview</button>
+          ${canSyncAll ? `<button class="bk-ghost primary" onclick="bkSyncAll(${i}, ${j})" ${busy}
+            title="Bring this whole folder pair up to date, as the last preview found">Sync All</button>` : ""}
+        </span>`;
       return `<li><span class="name">${escapeHtml(job.name)}</span><span class="muted">${escapeHtml(job.source)} → ${escapeHtml(job.destination)}</span>
-        ${bkJobTags(job)}${notes.join("")}</li>`;
+        ${bkJobTags(job)}${notes.join("")}${buttons}</li>`;
     }).join("");
     const cantRun = config.error || bkRunning() ? "disabled" : "";
     const inUse = bkRunning() && bk.run.config === config.name ? "disabled" : "";
@@ -4268,7 +4280,7 @@
     try {
       const jobs = options.jobs || bk.configs.find(c => c.name === config).jobs.map(job => job.name);
       const { id } = await bkApi("/runs", { method: "POST", body: { config, ...options, jobs } });
-      if (options.folder === undefined) bkForgetComparison(options.dryRun ? null : config);
+      if (!options.dryRun && options.folder === undefined) bkForgetJobs(config, jobs);
       bkFollow({ id, config, dryRun: !!options.dryRun, status: "running", jobs, folder: options.folder });
       if (options.folder === undefined) $("bkProgress").scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (error) {
@@ -4420,10 +4432,44 @@
     if (!config || bk.compare?.config === config) bk.compare = null;
   }
 
+  // A run that changes some folder pairs makes what was found of them out of date; the others still hold.
+  function bkForgetJobs(config, names) {
+    if (bk.compare?.config !== config) return;
+    bk.compare.jobs = bk.compare.jobs.filter(job => !names.includes(job.name));
+    if (!bk.compare.jobs.length) bk.compare = null;
+  }
+
+  /** Run or preview one folder pair of a backup, from its card. */
+  function bkJobAction(i, j, dryRun) {
+    const config = bk.configs[i];
+    const job = config.jobs[j];
+    if (!dryRun && job.del && !job.dryRun && !confirm(`Copy ${job.name} and DELETE from ${job.destination} whatever is not in ${job.source}?`)) return;
+    bkStart(config.name, { dryRun, jobs: [job.name] });
+  }
+
+  /** Bring a whole folder pair up to date, as its last preview found. */
+  function bkSyncAll(i, j) {
+    const config = bk.configs[i];
+    const { name } = config.jobs[j];
+    const entry = bk.compare?.config === config.name ? bk.compare.jobs.find(c => c.name === name) : null;
+    if (!entry) return;
+    const sum = key => entry.folders.reduce((total, group) => total + group[key], 0);
+    const deletes = sum("deletes");
+    if (deletes && !confirm(`Sync all of ${name}?\n\n${bkPlural(sum("copies"), "file")} copied (${bkBytes(sum("copyBytes"))})\n` +
+      `${bkPlural(deletes, "file")} DELETED from the destination (${bkBytes(sum("deleteBytes"))})`)) return;
+    bkStart(config.name, { jobs: [name] });
+  }
+
   async function bkLoadComparison(run) {
     try {
       const { jobs } = await bkApi(`/runs/${run.id}/differences`);
-      bk.compare = { config: run.config, jobs, tooSmall: bk.preflight?.tooSmall || [], open: new Set(), synced: new Set() };
+      // A preview of some folder pairs keeps what was found of the others, in the config's order.
+      const same = bk.compare?.config === run.config ? bk.compare : null;
+      const kept = same ? same.jobs.filter(job => !run.jobs.includes(job.name)) : [];
+      const order = bk.configs.find(c => c.name === run.config)?.jobs.map(job => job.name) ?? [];
+      const all = [...kept, ...jobs].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+      const synced = new Set([...(same?.synced ?? [])].filter(key => !run.jobs.some(name => key.startsWith(`${name}/`))));
+      bk.compare = { config: run.config, jobs: all, tooSmall: bk.preflight?.tooSmall || [], open: new Set(), synced };
       // With errors, the log stays as well.
       if (run.status === "done" && bk.run === run) bk.run = null;
     } catch (error) {
